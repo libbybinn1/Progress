@@ -93,8 +93,20 @@ Native browser WebRTC between **two tabs of the same browser** (the demo setup).
 
 Shared helpers (integrator): `src/lib/demo/fallbackClient.ts` (`apiFetch`, switch), `src/lib/demo/fallbackServer.ts` (`withFallback`; every route returns `{ data, source, error? }` with status 200), `src/lib/ai/azureOpenAI.ts` (`chatJSON`, Zod + 1 retry).
 
-Verified: `tsc`, `lint` and `build` pass. Every page renders in headless Edge with no console errors or hydration warnings.
-In progress: browser walkthrough of steps 1–9 (fake media), RTL review of all screens, cross-slice logic review, `docs/DEMO-RUNBOOK.md`, `docs/pitch-outline.md`.
+Verified 2026-11-27:
+- `tsc`, `lint` and `build` pass.
+- **§6 steps 1–9 PASS** in headless Edge driven over CDP. Provider and client tabs share one profile, with a fake mic and camera, running on fixtures. A regression pass after the fixes also passed.
+- No console errors or hydration warnings on any page. No horizontal scroll at 390px.
+- Reviews done: `rtl-ui-reviewer` (all findings fixed) and a cross-slice logic review (all demo-relevant findings fixed).
+
+Demo docs: `docs/DEMO-RUNBOOK.md` (presenter script, panic buttons), `docs/pitch-outline.md` (10-slide Hebrew pitch).
+- Demo-panel order: press **89%** *before* recording, or **90%** after it.
+- The 100% button and Renew affect consult hours only. Renew re-buys the whole package, by design.
+
+Open:
+- The live Azure paths are untested, because there are no keys.
+- The pitch judge line claims scope detection the demo doesn't show (team decision).
+- Two edge cases are documented in the runbook: a WebRTC reconnect mid-recording loses the client's audio, and near-simultaneous writes in both tabs mean the last writer wins.
 
 ## Blocked / missing
 - **GitHub remote:** `gh` was not authenticated on the lead machine, so the private repo `scopeguard` is not created or pushed yet.
