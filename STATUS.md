@@ -22,6 +22,7 @@ _Last updated: 2026-11-26 — Dev A (integrator), hour 1_
   | `/provider/meeting/[id]` | **B** |
   | `/portal/[token]` (seed token: `luna-2026`) | **C** |
 - **Layouts:** `src/app/provider/layout.tsx` (header + provider nav), `src/app/portal/layout.tsx` (header, no provider nav).
+- **RTL review** (`rtl-ui-reviewer`, layout + placeholders): 0 must-fix. All 5 should-fix items applied: active nav state with `aria-current` (`src/components/layout/AppNav.tsx`), nav fits at 390px, Toaster forced to light, amber tokens moved to amber-100/200 (`bg-warning`, `border-warning-border`, `text-warning-foreground`), `font-mono` fixed.
 - **Kit:** `CLAUDE.md`, `docs/ScopeGuard-spec.html` (visual spec), `docs/product-spec-v2.he.md`, `docs/ScopeGuard-spec.he.pdf`, `.claude/agents/rtl-ui-reviewer.md`, `.env.example`.
 
 ## Exports you can use
@@ -60,7 +61,11 @@ Actions: `resetStore`, `setTemplate`, `addClient`, `upsertContract`, `updateCont
 ## In progress / next (Dev A)
 - Template screen, contract upload + `/api/parse-contract`, client stages tab, demo control panel (`/provider?demo=1`).
 
+## Parallel work
+- **WebRTC video (P1 stretch):** being built on branch `feat/webrtc-video`. Same-browser peer-to-peer, with signaling over BroadcastChannel. It does not touch B/C files.
+
 ## Blocked / missing
+- **GitHub remote:** `gh` was not authenticated on the lead machine, so the private repo `scopeguard` is not created or pushed yet.
 - **Kit files not received:** `docs/demo-dialogue.md` (needed by B for step 4), `fixtures/contract-he.pdf` (step 2). Original STATUS.md was not in the kit — this file replaces it.
 - **Corporate network:** TLS interception breaks Node HTTPS (e.g. `npx shadcn add`). Workaround: `NODE_OPTIONS=--use-system-ca` (Node ≥ 22.15).
 
