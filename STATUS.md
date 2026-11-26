@@ -58,7 +58,7 @@ Actions: `resetStore`, `setTemplate`, `addClient`, `upsertContract`, `updateCont
 - `rtl-ui-reviewer` agent was not in the kit → written from CLAUDE.md rules.
 - Dates stored as ISO strings; formatted at render.
 
-## WebRTC (stretch) — branch feat/webrtc-video
+## WebRTC (stretch) — merged from feat/webrtc-video
 Native browser WebRTC between **two tabs of the same browser** (the demo setup). No Daily/LiveKit, no backend: signaling goes over `BroadcastChannel` (`scopeguard-webrtc:<roomId>`). The provider always sends the offer, and whoever starts first waits.
 - **Files**
   - `src/lib/webrtc/signaling.ts`: `SignalingChannel(roomId, role)`, `CallRole`, `SignalMessage`, `randomId`, `isSignalingSupported`. Messages: join/offer/answer/ice/leave, tagged with role + a random peer id (new on every start).
@@ -80,7 +80,7 @@ Native browser WebRTC between **two tabs of the same browser** (the demo setup).
 - Template screen, contract upload + `/api/parse-contract`, client stages tab, demo control panel (`/provider?demo=1`).
 
 ## Parallel work
-- **WebRTC video (P1 stretch):** being built on branch `feat/webrtc-video`. Same-browser peer-to-peer, with signaling over BroadcastChannel. It does not touch B/C files.
+- **WebRTC video (P1 stretch):** merged into main (see section above). Next: Dev B mounts `<VideoCall role="provider">` in `/provider/meeting/[id]` for video meetings and records `getMixedAudioStream`; Dev C mounts the client side in the portal. **Only Dev B writes usage** (from the recording duration), so nothing is counted twice. Use headphones in the demo (echo).
 
 ## Blocked / missing
 - **GitHub remote:** `gh` was not authenticated on the lead machine, so the private repo `scopeguard` is not created or pushed yet.
