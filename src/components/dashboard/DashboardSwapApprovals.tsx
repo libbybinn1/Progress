@@ -28,10 +28,8 @@ export function DashboardSwapApprovals() {
   if (contractIds.length === 0) return null;
 
   return (
-    <section aria-labelledby="swaps-heading" className="space-y-3">
-      <h2 id="swaps-heading" className="text-lg font-bold text-slate-900">
-        בקשות החלפה ממתינות לאישורך
-      </h2>
+    // SwapApprovals renders its own titled card, so there's no section heading here (it duplicated it).
+    <section aria-label="בקשות החלפה ממתינות לאישורך" className="space-y-3">
       <div className="space-y-3">
         {contractIds.map((id, i) => (
           <div key={id} className="space-y-2">

@@ -73,7 +73,7 @@ function Meter({ q, audience, compact }: { q: QuotaSummary; audience: QuotaMeter
         {level === "maxed" ? (
           <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">מוצה</span>
         ) : percent !== null ? (
-          <span className={cn("shrink-0 text-xs font-bold tabular-nums", PCT_TEXT[level])}>{Math.round(percent)}%</span>
+          <span className={cn("shrink-0 text-xs font-bold tabular-nums", PCT_TEXT[level])}>{Math.floor(percent)}%</span>
         ) : null}
       </div>
 

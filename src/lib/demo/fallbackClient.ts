@@ -26,5 +26,7 @@ export function setDemoFallback(on: boolean): void {
 export function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   if (isDemoFallbackOn()) headers.set(DEMO_FALLBACK_HEADER, "1");
-  return fetch(input, { ...init, headers });
+  // DECISION: 15s client timeout; every caller catches and falls back to its fixture, so a stalled
+  // request never leaves the screen spinning on stage.
+  return fetch(input, { ...init, headers, signal: init.signal ?? AbortSignal.timeout(15_000) });
 }

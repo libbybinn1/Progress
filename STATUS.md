@@ -3,7 +3,7 @@
 > Update at the end of every task (CLAUDE.md rule 5): what's done, which components/exports exist, what's blocked.
 > Requests for `src/types.ts` / `src/data/mockData.ts` / `src/store/*` changes go under **Requests** — only Dev A edits those.
 
-_Last updated: 2026-11-26 — Dev A (integrator), hour 1_
+_Last updated: 2026-11-27 — Dev A (integrator). All demo slices built by parallel agents; integration QA in progress._
 
 ## Done
 
@@ -40,7 +40,10 @@ Actions: `resetStore`, `setTemplate`, `addClient`, `upsertContract`, `updateCont
 
 ### `src/store/selectors.ts` — pure `(state, …args)` functions
 `selectClient`, `selectClientByToken`, `selectContract`, `selectContractForClient`, `selectStagesForContract` (sorted), `selectPlannedMeetingsForStage`, `selectMeetingsForStage`, `selectMeetingForPlanned`, `selectTasksForMeeting`, `selectTasksForStage(s, stageId, owner?)`, `selectOpenBlockingTasks(s, contractId?)`, `selectPendingSwaps`, `selectUsed`, `selectSwapDelta`, `selectTotal`, `selectRemaining`, `selectUsedPercent`, `selectQuotaSummary` (meter rows), `selectMissingQuotaKeys`, `selectRealHourlyRate` (**provider screens only**).
-> ⚠️ Zustand v5: selectors that return arrays/objects must be wrapped: `useAppStore(useShallow((s) => selectTasksForMeeting(s, id)))` (`import { useShallow } from 'zustand/react/shallow'`). Primitive results don't need it.
+> ⚠️ Zustand v5:
+> - **Filtered entity arrays** need `useShallow`: `useAppStore(useShallow((s) => selectTasksForMeeting(s, id)))`.
+> - Selectors that **build new objects** (`selectQuotaSummary`, `.map(x => ({…}))`) **loop forever** under `useShallow`. Select `JSON.stringify(...)` instead and `JSON.parse` it in `useMemo`, as `src/components/meters/QuotaMeters.tsx` does.
+> - Primitive results need nothing.
 
 ### Other
 - `src/lib/format.ts`: `formatDateHe(iso)` → DD.MM.YYYY, `formatILS(n)` → ₪, `formatDuration(sec)` → mm:ss.
@@ -74,17 +77,28 @@ Native browser WebRTC between **two tabs of the same browser** (the demo setup).
   - `onEnded(durationSeconds)` fires on hang-up, and on unmount after a connected call. The duration counts connected time only and can be 0. Feed it into usage the same way as a recorded meeting.
   - If the camera is denied, the call falls back to audio only and shows a notice. If the mic fails too, the component shows a Hebrew error.
 - **Test:** run `npm run dev`. Open `/dev/video?role=provider` and `/dev/video?role=client` in **two tabs of the same browser**, then click "התחל שיחת וידאו" in both, in either order. Use headphones, because two tabs on one machine echo. `?room=` overrides the default `ct-1`.
-- **Requests:** none. There are no store changes. B or C write usage from `onEnded`.
+- **Usage:** only the meeting recorder (B) writes usage, never `onEnded`.
 
-## In progress / next (Dev A)
-- Template screen, contract upload + `/api/parse-contract`, client stages tab, demo control panel (`/provider?demo=1`).
+## Demo slices (built 2026-11-27, in parallel against `docs/INTERFACES.md`)
+| Slice | Route / files | Notes |
+|---|---|---|
+| A1 dashboard | `/provider`; `src/components/dashboard/*` | KPIs (real hourly rate "🔒 פרטי"), client cards with meters + current stage, open blockers, provider swap approvals |
+| A1 demo panel | `/provider?demo=1`; `src/components/demo/*` | reset (store + fired reminders), **89.9% on consult_hours** (so the live 1-min recording crosses 90% → r-1), 100% on all quotas, `DEMO_FALLBACK` switch, portal link, next-recording link |
+| A2 template | `/provider/template`; `src/components/template/*` | edit quota labels, stages (rename, add, delete, reorder) → `setTemplate` |
+| A2 new client | `/provider/clients/new`; `src/components/contract/*`; `POST /api/parse-contract`; `src/lib/ai/prompts/parseContract.ts` | PDF/TXT → `unpdf` → gpt-4o → Zod; null fields highlighted amber. Fixtures: `fixtures/contract-he.{txt,pdf}` (מאפיית השדה / רון אלון, ₪9,500, 3 in-person, 5 video, **consult hours missing**), `contract.parsed.json` |
+| A3 client file | `/provider/clients/[id]`; `src/components/client-file/*` | tabs שלבים ופגישות / חוזה / ניצול ותזכורות; add custom stage (template untouched), record links, tasks under meetings, null-quota inline edit, usage log, swaps |
+| B meeting | `/provider/meeting/[id]` (id = planned meeting); `src/components/meeting/*`, `src/lib/recording/*`; `POST /api/transcribe` (Azure fast transcription he-IL + diarization), `POST /api/extract-tasks` | Mic recording, or video via `<VideoCall>` + mixed audio. On stop: meeting + usage (`+1` mode, `min/60` hours, min 1 min), then transcript, then AI tasks auto-added → stage blocks. `docs/demo-dialogue.md` + `fixtures/meeting.{transcript,tasks}.json` |
+| C1 portal | `/portal/[token]`; `src/components/portal/*`; `src/components/meters/QuotaMeters.tsx`; `src/components/stages/StageStatusBadge.tsx` | stage → meeting → tasks, live highlight of new tasks, complete → "מעולה! השלב שוחרר", swap section, collapsible video card. No price/hourly data |
+| C2 engagement | `src/lib/reminders/*`, `src/components/reminders/ReminderWatcher.tsx`, `src/components/email/*`, `src/components/swap/*` | rules engine + fired-state (`scopeguard-reminders-fired`), toasts + email preview, client max-reached modal: **חידוש** (adds the package again) / **סיום** (completes stages), add-on card, swap request/approve. Watchers mounted in provider + portal layouts |
 
-## Parallel work
-- **WebRTC video (P1 stretch):** merged into main (see section above). Next: Dev B mounts `<VideoCall role="provider">` in `/provider/meeting/[id]` for video meetings and records `getMixedAudioStream`; Dev C mounts the client side in the portal. **Only Dev B writes usage** (from the recording duration), so nothing is counted twice. Use headphones in the demo (echo).
+Shared helpers (integrator): `src/lib/demo/fallbackClient.ts` (`apiFetch`, switch), `src/lib/demo/fallbackServer.ts` (`withFallback`; every route returns `{ data, source, error? }` with status 200), `src/lib/ai/azureOpenAI.ts` (`chatJSON`, Zod + 1 retry).
+
+Verified: `tsc`, `lint` and `build` pass. Every page renders in headless Edge with no console errors or hydration warnings.
+In progress: browser walkthrough of steps 1–9 (fake media), RTL review of all screens, cross-slice logic review, `docs/DEMO-RUNBOOK.md`, `docs/pitch-outline.md`.
 
 ## Blocked / missing
 - **GitHub remote:** `gh` was not authenticated on the lead machine, so the private repo `scopeguard` is not created or pushed yet.
-- **Kit files not received:** `docs/demo-dialogue.md` (needed by B for step 4), `fixtures/contract-he.pdf` (step 2). Original STATUS.md was not in the kit — this file replaces it.
+- **No Azure keys yet:** every AI/Speech route runs on fixtures until `.env.local` is filled in. The live Hebrew transcription (he-IL fast transcription + diarization, webm/opus input) is untested.
 - **Corporate network:** TLS interception breaks Node HTTPS (e.g. `npx shadcn add`). Workaround: `NODE_OPTIONS=--use-system-ca` (Node ≥ 22.15).
 
 ## Requests (to Dev A)

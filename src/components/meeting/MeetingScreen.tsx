@@ -194,8 +194,8 @@ function MeetingRoom({
     ]);
 
     const parts = [
-      ...(planned.mode !== "phone" ? [`${labelOf(planned.mode, MODE_LABEL[planned.mode])} +1`] : []),
-      `${labelOf("consult_hours", "שעות ייעוץ")} +${minutes} דק׳`,
+      ...(planned.mode !== "phone" ? [`${labelOf(planned.mode, MODE_LABEL[planned.mode])} ⁦+1⁩`] : []),
+      `${labelOf("consult_hours", "שעות ייעוץ")} ⁦+${minutes}⁩ דק׳`,
     ];
     toast.success("השימוש עודכן", { description: parts.join(" · ") });
 

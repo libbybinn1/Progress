@@ -1,4 +1,5 @@
 import { AppHeader } from "@/components/layout/AppHeader";
+import { DemoPanel } from "@/components/demo/DemoPanel";
 import { ReminderWatcher } from "@/components/reminders/ReminderWatcher";
 import { clients } from "@/data/mockData";
 
@@ -16,6 +17,7 @@ export default function ProviderLayout({ children }: LayoutProps<"/provider">) {
       <AppHeader subtitle="תצוגת יועצת" nav={nav} />
       <ReminderWatcher audience="provider" />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8">{children}</main>
+      <DemoPanel />
     </>
   );
 }

@@ -175,7 +175,7 @@ export function AddOnProposalCard({ contractId }: { contractId: string }) {
               חבילת תוספת: {ADD_ON.hours} שעות ייעוץ — {formatILS(ADD_ON.price)}
             </p>
             <p className="text-xs text-muted-foreground">
-              תשלום חד־פעמי · +{ADD_ON.hours} שעות למכסת שעות הייעוץ
+              תשלום חד־פעמי · <bdi dir="ltr">+{ADD_ON.hours}</bdi> שעות למכסת שעות הייעוץ
             </p>
           </div>
         </div>

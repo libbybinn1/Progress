@@ -1,7 +1,7 @@
 "use client";
 // src/components/demo/DemoPanel.tsx — hidden demo control panel, shown only at /provider?demo=1 (CLAUDE.md §6).
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronUp, ExternalLink, FlaskConical, Gauge, Mic, RotateCcw } from "lucide-react";
@@ -19,15 +19,20 @@ import { usageEventsToPercent } from "./usageTargets";
 // DECISION (integrator): the "89%" button puts consult_hours just under 90% (89.9% = 8.99 of 10 h) and
 // leaves the meeting quotas alone. The ~60s live recording (min 1 min = +0.017 h) then crosses 90% on the
 // hours meter → reminder r-1 (demo step 8) without hitting 100%. Pushing video to 89% instead would make
-// the +1 video meeting jump straight past 100% (max reached). The 100% button applies to all three quotas.
+// the +1 video meeting jump straight past 100% (max reached).
 const QUOTAS_89: QuotaKey[] = ["consult_hours"];
 const PERCENT_89 = 89.9;
-const QUOTAS_100: QuotaKey[] = ["in_person", "video", "consult_hours"];
+// DECISION (integrator): 100% applies to consult_hours only. Exhausting in_person would block the
+// in_person → video swap in demo step 9 (the swap form needs remaining ≥ 1).
+const QUOTAS_100: QuotaKey[] = ["consult_hours"];
 
 function DemoPanelInner() {
   const [open, setOpen] = useState(true);
   // Rendered only on the client (useSearchParams bails out of prerendering to the Suspense boundary).
-  const [fallbackOn, setFallbackOn] = useState(() => isDemoFallbackOn());
+  // Server snapshot false → no hydration mismatch in `next dev` (where this renders on the server).
+  const storedFallback = useSyncExternalStore(subscribeDemoMode, isDemoFallbackOn, () => false);
+  const [fallbackOverride, setFallbackOn] = useState<boolean | null>(null);
+  const fallbackOn = fallbackOverride ?? storedFallback;
 
   // Objects built in a selector are new every time → useShallow would loop; compare by value via JSON.
   const contractsJson = useAppStore((s) =>
@@ -113,17 +118,23 @@ function DemoPanelInner() {
             איפוס נתוני הדמו
           </Button>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <Button variant="outline" disabled={!contractId} onClick={() => jumpTo(PERCENT_89, QUOTAS_89)}>
               <Gauge aria-hidden />
               ניצול ל-89%
+            </Button>
+            {/* DECISION (integrator): 90% fires reminder r-1 directly, for when the recording already happened
+                (§6 order: record in step 4, reminder in step 8). 89% is for "press before recording". */}
+            <Button variant="outline" disabled={!contractId} onClick={() => jumpTo(90, QUOTAS_89)}>
+              <Gauge aria-hidden />
+              ניצול ל-90%
             </Button>
             <Button variant="outline" disabled={!contractId} onClick={() => jumpTo(100, QUOTAS_100)}>
               <Gauge aria-hidden />
               ניצול ל-100%
             </Button>
           </div>
-          <p className="text-xs text-slate-500">89%: שעות ייעוץ ווידאו · 100%: כל המכסות</p>
+          <p className="text-xs text-slate-500">שעות ייעוץ בלבד · 89% לפני ההקלטה, 90% אחריה</p>
 
           <Separator />
 
@@ -166,13 +177,41 @@ function DemoPanelInner() {
   );
 }
 
+// DECISION (integrator): demo mode is sticky. `?demo=1` turns it on and `?demo=0` turns it off, and it
+// stays on while the presenter navigates between provider screens (the nav links drop the query).
+const DEMO_MODE_KEY = "scopeguard-demo-mode";
+const subscribeDemoMode = (cb: () => void) => {
+  window.addEventListener("storage", cb);
+  return () => window.removeEventListener("storage", cb);
+};
+const readDemoMode = () => {
+  try {
+    return localStorage.getItem(DEMO_MODE_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
 function DemoPanelGate() {
-  const params = useSearchParams();
-  if (params.get("demo") !== "1") return null;
+  const q = useSearchParams().get("demo");
+  const stored = useSyncExternalStore(subscribeDemoMode, readDemoMode, () => false);
+
+  useEffect(() => {
+    if (q !== "1" && q !== "0") return;
+    try {
+      if (q === "1") localStorage.setItem(DEMO_MODE_KEY, "1");
+      else localStorage.removeItem(DEMO_MODE_KEY);
+    } catch {
+      /* ignore */
+    }
+    window.dispatchEvent(new Event("storage"));
+  }, [q]);
+
+  if (q === "0" || (q !== "1" && !stored)) return null;
   return <DemoPanelInner />;
 }
 
-/** Mount anywhere under /provider; renders nothing unless the URL has `?demo=1`. */
+/** Mounted in the provider layout; renders nothing unless demo mode is on (`?demo=1`, sticky). */
 export function DemoPanel() {
   return (
     <Suspense fallback={null}>

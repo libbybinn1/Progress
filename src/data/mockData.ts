@@ -129,7 +129,7 @@ export const reminderRules: ReminderRule[] = [
   { id: 'r-1', quota: 'consult_hours', kind: 'percent', threshold: 90, messageHe: 'ניצלת 90% מבנק שעות הייעוץ' },
   { id: 'r-2', quota: 'consult_hours', kind: 'percent', threshold: 100, messageHe: 'הגעת למכסת שעות הייעוץ המלאה' },
   { id: 'r-3', quota: 'video', kind: 'percent', threshold: 90, messageHe: 'ניצלת 90% מפגישות הווידאו' },
-  { id: 'r-4', quota: 'in_person', kind: 'count', threshold: 1, messageHe: 'נותרה פגישה פרונטלית אחת בחבילה' },
+  { id: 'r-4', quota: 'in_person', kind: 'count', threshold: 1, messageHe: 'כמעט ניצלת את כל הפגישות הפרונטליות בחבילה' },
 ];
 
 export const swapRequests: SwapRequest[] = [];

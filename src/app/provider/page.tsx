@@ -4,7 +4,6 @@ import { KpiCards } from "@/components/dashboard/KpiCards";
 import { ClientCards } from "@/components/dashboard/ClientCards";
 import { OpenBlockingTasks } from "@/components/dashboard/OpenBlockingTasks";
 import { DashboardSwapApprovals } from "@/components/dashboard/DashboardSwapApprovals";
-import { DemoPanel } from "@/components/demo/DemoPanel";
 
 export const metadata: Metadata = { title: "לוח בקרה" };
 
@@ -24,7 +23,6 @@ export default function Page() {
         </div>
       </div>
       {/* Hidden demo control panel: only with ?demo=1 */}
-      <DemoPanel />
     </>
   );
 }

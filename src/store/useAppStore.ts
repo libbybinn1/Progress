@@ -83,13 +83,19 @@ const seed = (): AppData => structuredClone(initialData);
  */
 function syncStageBlocking(stages: Stage[], tasks: Task[], stageIds: string[]): Stage[] {
   const ids = new Set(stageIds);
+  // Unblocked stages go back to 'upcoming' if an earlier stage of the same contract isn't done yet,
+  // so a contract never ends up with two active stages.
+  const unblockedStatus = (s: Stage): StageStatus =>
+    stages.some((o) => o.contractId === s.contractId && o.order < s.order && o.status !== 'completed')
+      ? 'upcoming'
+      : 'active';
   return stages.map((s) => {
     if (!ids.has(s.id) || s.status === 'completed') return s;
     const hasOpenBlocker = tasks.some(
       (t) => t.stageId === s.id && t.owner === 'client' && t.isBlocking && t.status === 'todo',
     );
     if (hasOpenBlocker && s.status !== 'blocked_by_client') return { ...s, status: 'blocked_by_client' };
-    if (!hasOpenBlocker && s.status === 'blocked_by_client') return { ...s, status: 'active' };
+    if (!hasOpenBlocker && s.status === 'blocked_by_client') return { ...s, status: unblockedStatus(s) };
     return s;
   });
 }

@@ -23,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <DirectionProvider direction="rtl">
           <StoreSync />
           {children}
-          <Toaster dir="rtl" theme="light" position="top-center" richColors />
+          <Toaster dir="rtl" theme="light" position="top-center" richColors containerAriaLabel="התראות" />
         </DirectionProvider>
       </body>
     </html>

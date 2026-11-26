@@ -23,7 +23,9 @@ const MODE_LABEL: Record<MeetingMode, string> = { in_person: "פרונטלית",
 const MODE_ICON: Record<MeetingMode, typeof Video> = { in_person: UserRound, video: Video, phone: Phone };
 
 function durationHe(minutes: number): string {
-  if (minutes < 60) return `${Math.max(1, Math.round(minutes))} דק׳`;
+  // Same precision as the provider side: 1 decimal under 10 minutes (the ~1-minute live demo meeting).
+  if (minutes < 10) return `${Math.max(1, Math.round(minutes * 10) / 10)} דק׳`;
+  if (minutes < 60) return `${Math.round(minutes)} דק׳`;
   const h = Math.round((minutes / 60) * 10) / 10;
   return h === 1 ? "שעה" : `${h} שעות`;
 }
