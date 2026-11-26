@@ -57,6 +57,24 @@ Actions: `resetStore`, `setTemplate`, `addClient`, `upsertContract`, `updateCont
 - `rtl-ui-reviewer` agent was not in the kit → written from CLAUDE.md rules.
 - Dates stored as ISO strings; formatted at render.
 
+## WebRTC (stretch) — branch feat/webrtc-video
+Native browser WebRTC between **two tabs of the same browser** (the demo setup). No Daily/LiveKit, no backend: signaling goes over `BroadcastChannel` (`scopeguard-webrtc:<roomId>`). The provider always sends the offer, and whoever starts first waits.
+- **Files**
+  - `src/lib/webrtc/signaling.ts`: `SignalingChannel(roomId, role)`, `CallRole`, `SignalMessage`, `randomId`, `isSignalingSupported`. Messages: join/offer/answer/ice/leave, tagged with role + a random peer id (new on every start).
+  - `src/lib/webrtc/useVideoCall.ts`:
+    - `useVideoCall({ roomId, role })` returns `{ status, localStream, remoteStream, start, hangUp, toggleMic, toggleCam, micOn, camOn, error, isStarting, audioOnly }`.
+    - `getMixedAudioStream(local, remote)` returns one audio `MediaStream` for `MediaRecorder`. `stopMixedAudioStream(stream)` closes its AudioContext.
+    - Types: `VideoCallStatus`, `CallRole`.
+  - `src/components/video/VideoCall.tsx`: `<VideoCall roomId role onStreamsReady? onEnded? />`. The remote video is large and the local preview small. Controls: התחל שיחת וידאו / השתק / כבה מצלמה / סיים שיחה. The UI shows the Hebrew status and a live timer.
+  - `src/app/dev/video/page.tsx` + `DevVideoCall.tsx`: a temporary test page.
+- **Integration (B: `/provider/meeting/[id]` with role `provider`; C: portal with role `client`)**
+  - Use the **contract id** as `roomId` (e.g. `ct-1`) so both sides meet.
+  - `onStreamsReady({ local, remote })` fires when the call connects. To record it, call `const mixed = getMixedAudioStream(local, remote); new MediaRecorder(mixed)`, and when recording stops, call `stopMixedAudioStream(mixed)`.
+  - `onEnded(durationSeconds)` fires on hang-up, and on unmount after a connected call. The duration counts connected time only and can be 0. Feed it into usage the same way as a recorded meeting.
+  - If the camera is denied, the call falls back to audio only and shows a notice. If the mic fails too, the component shows a Hebrew error.
+- **Test:** run `npm run dev`. Open `/dev/video?role=provider` and `/dev/video?role=client` in **two tabs of the same browser**, then click "התחל שיחת וידאו" in both, in either order. Use headphones, because two tabs on one machine echo. `?room=` overrides the default `ct-1`.
+- **Requests:** none. There are no store changes. B or C write usage from `onEnded`.
+
 ## In progress / next (Dev A)
 - Template screen, contract upload + `/api/parse-contract`, client stages tab, demo control panel (`/provider?demo=1`).
 
