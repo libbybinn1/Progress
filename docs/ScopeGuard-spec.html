@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScopeGuard — מערכת דו-צדדית לניהול חוזי ייעוץ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Heebo (Hebrew) & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Heebo', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Heebo', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Smooth transitions and subtle animations */
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .pulse-dot {
+            animation: pulseDot 1.8s infinite;
+        }
+        @keyframes pulseDot {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.35); opacity: 0.7; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar (Role Switcher) -->
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row items-center justify-between py-3 gap-3">
+                <!-- Brand -->
+                <div class="flex items-center gap-2.5 w-full md:w-auto justify-between md:justify-start">
+                    <div class="flex items-center gap-2.5 cursor-pointer" onclick="setMode('consultant'); setConsultantView('dashboard');">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-200">
+                            <i data-lucide="shield-check" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <span class="font-extrabold text-lg tracking-tight text-slate-900">ScopeGuard</span>
+                            <span class="block text-[11px] text-slate-500 -mt-1 font-medium">ניהול חוזי ייעוץ חכם (MVP)</span>
+                        </div>
+                    </div>
+                    <!-- Quick hint badge on mobile -->
+                    <span class="md:hidden text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full font-medium">אב-טיפוס חי</span>
+                </div>
+
+                <!-- Interactive Mode Switcher -->
+                <nav class="flex items-center bg-slate-100 p-1 rounded-xl w-full md:w-auto justify-center border border-slate-200/80">
+                    <button id="btn-mode-consultant" onclick="setMode('consultant')"
+                        class="flex-1 md:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all">
+                        <i data-lucide="briefcase" class="w-4 h-4"></i>
+                        <span>תצוגת יועצת</span>
+                    </button>
+                    <button id="btn-mode-client" onclick="setMode('client')"
+                        class="flex-1 md:flex-none relative flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all">
+                        <i data-lucide="user-check" class="w-4 h-4"></i>
+                        <span>פורטל לקוח</span>
+                        <span id="client-notif-dot" class="hidden absolute top-1.5 left-1.5 w-2.5 h-2.5 rounded-full bg-rose-500 pulse-dot"></span>
+                    </button>
+                    <button id="btn-mode-spec" onclick="setMode('spec')"
+                        class="flex-1 md:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all">
+                        <i data-lucide="map" class="w-4 h-4"></i>
+                        <span>אפיון ומפת דרכים</span>
+                    </button>
+                </nav>
+
+                <!-- Quick Action Button (Consultant only) -->
+                <div id="header-quick-action" class="hidden md:flex items-center gap-2">
+                    <button onclick="openQuickTimeModal()"
+                        class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-sm shadow-indigo-200 transition-all">
+                        <i data-lucide="clock" class="w-4 h-4"></i>
+                        <span>+ תיעוד זמן מהיר</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Root -->
+    <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24">
+        <!-- Rendered dynamically via JS -->
+    </main>
+
+    <!-- Floating Quick Time Button for Mobile (Consultant Mode) -->
+    <button id="mobile-fab-time" onclick="openQuickTimeModal()"
+        class="md:hidden fixed bottom-5 left-5 z-30 flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-3 rounded-full shadow-lg shadow-indigo-300 font-semibold text-sm">
+        <i data-lucide="clock" class="w-5 h-5"></i>
+        <span>תיעוד זמן</span>
+    </button>
+
+    <!-- ================= MODALS ================= -->
+
+    <!-- Modal 1: Quick Time Log -->
+    <div id="modal-quick-time" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="clock" class="w-5 h-5 text-indigo-600"></i>
+                    תיעוד זמן מהיר (ללא סטופר)
+                </h3>
+                <button onclick="closeModal('modal-quick-time')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4">תעדי שיחה קצרה, הודעות ווטסאפ או עבודה מאחורי הקלעים תוך 3 שניות.</p>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">לקוח</label>
+                    <select id="qt-client" onchange="populateQuickTimeDeliverables()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">שיוך לתוצר (אופציונלי — למדידת רווחיות תוצר)</label>
+                    <select id="qt-deliverable" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">משך זמן</label>
+                    <div class="grid grid-cols-4 gap-2 mb-2">
+                        <button type="button" onclick="selectQuickDuration(0.25, this)" class="qt-dur-btn border border-slate-200 rounded-xl py-2 text-xs font-semibold hover:bg-indigo-50 hover:border-indigo-300">15 דק׳</button>
+                        <button type="button" onclick="selectQuickDuration(0.5, this)" class="qt-dur-btn border border-indigo-600 bg-indigo-50 text-indigo-700 rounded-xl py-2 text-xs font-semibold">30 דק׳</button>
+                        <button type="button" onclick="selectQuickDuration(1, this)" class="qt-dur-btn border border-slate-200 rounded-xl py-2 text-xs font-semibold hover:bg-indigo-50 hover:border-indigo-300">שעה</button>
+                        <button type="button" onclick="selectQuickDuration(1.5, this)" class="qt-dur-btn border border-slate-200 rounded-xl py-2 text-xs font-semibold hover:bg-indigo-50 hover:border-indigo-300">שעה וחצי</button>
+                    </div>
+                    <input type="hidden" id="qt-duration" value="0.5">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">תיאור קצר</label>
+                    <input id="qt-desc" type="text" placeholder="למשל: שיחת ווטסאפ דחופה על תמחור מוצר חדש" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+
+            <div class="mt-6 flex items-center justify-end gap-2">
+                <button onclick="closeModal('modal-quick-time')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">ביטול</button>
+                <button onclick="submitQuickTime()" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">שמור ועדכן חוזה</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Boundary Generator & Upsell Add-on -->
+    <div id="modal-boundary" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 fade-in my-8">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="shield-alert" class="w-5 h-5 text-rose-600"></i>
+                    הצבת גבולות והמרת חריגה להכנסה
+                </h3>
+                <button onclick="closeModal('modal-boundary')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p id="boundary-subtitle" class="text-xs text-slate-500 mb-4"></p>
+
+            <!-- Option A: Polite WhatsApp Template -->
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 mb-5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
+                        <i data-lucide="message-circle" class="w-4 h-4"></i>
+                        אפשרות א׳: טיוטת הודעת ווטסאפ מנומסת (להעתקה)
+                    </span>
+                </div>
+                <textarea id="boundary-whatsapp-text" rows="4" class="w-full text-xs text-slate-700 bg-white border border-emerald-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400"></textarea>
+                <button onclick="copyWhatsAppTemplate()" class="mt-2 w-full flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-xs font-semibold transition-all">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    העתק הודעה לווטסאפ
+                </button>
+            </div>
+
+            <!-- Option B: Send Formal Add-on to Client Portal -->
+            <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4">
+                <span class="text-xs font-bold text-indigo-900 flex items-center gap-1.5 mb-3">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    אפשרות ב׳: שליחת נספח תוספת (Add-on) ישירות לפורטל הלקוח
+                </span>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">תיאור התוספת / השירות החורג</label>
+                        <input id="addon-title" type="text" class="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">עלות תוספת (₪)</label>
+                            <input id="addon-price" type="number" value="1200" class="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">תוספת שעות למכסה</label>
+                            <input id="addon-hours" type="number" value="2" class="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                    </div>
+                    <button onclick="sendAddonToClient()" class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-lg text-xs font-semibold shadow-sm transition-all">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                        שלח לאישור הלקוח בפורטל (נסה את זה!)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+    <!-- ================= APPLICATION LOGIC ================= -->
+    <script>
+        /**
+         * Global Interactive State for ScopeGuard Prototype
+         * Synchronizes Consultant Back-Office and Client Portal in real time.
+         */
+        const appState = {
+            mode: 'consultant', // 'consultant' | 'client' | 'spec'
+            consultantView: 'dashboard', // 'dashboard' | 'client_detail' | 'contract_wizard'
+            clientDetailTab: 'time_ai', // 'time_ai' | 'deliverables'
+            clientPortalTab: 'deliverables', // 'deliverables' | 'meetings'
+            selectedClientId: 'c1',
+            wizardParsed: false,
+            clients: [
+                {
+                    id: 'c1',
+                    name: 'סטודיו לונה',
+                    contactName: 'דנה לוי',
+                    email: 'dana@lunastudio.co.il',
+                    retainer: 5000,
+                    quotaHours: 10,
+                    usedHours: 8.5,
+                    scopeIncluded: ['ייעוץ פיננסי ותזרים מזומנים', 'תמחור מוצרים ושירותים', 'בניית תוכנית עבודה רבעונית'],
+                    scopeExcluded: ['ניהול קמפיינים ממומנים (פייסבוק/אינסטגרם)', 'כתיבת תוכן שיווקי', 'הנהלת חשבונות שוטפת'],
+                    meetings: [
+                        {
+                            id: 'm1',
+                            date: '24/11/2026',
+                            title: 'פגישת מעקב תמחור ותזרים',
+                            duration: 1.5,
+                            source: 'Google Calendar',
+                            analyzed: false,
+                            summary: 'עברנו על דוח הרווחיות של הרבעון. הוחלט להעלות מחיר ב-12% לסדנאות הבוטיק.',
+                            consultantTasks: ['לשלוח טבלת תמחור מעודכנת עד יום חמישי'],
+                            clientTasks: ['להעלות דוח רווח והפסד מרואה החשבון לפורטל'],
+                            scopeCreepDetected: {
+                                flag: 'חריגת תוכן זוהתה בתמלול (דקה 38:12)',
+                                quote: '"דנה: אולי תיכנסי למנהל המודעות שלי באינסטגרם ותבני לי את הקמפיין לחגים?"',
+                                reason: 'בחוזה החתום (סעיף 4.ב) ניהול קמפיינים ממומנים מוגדר במפורש מחוץ לתכולת השירות.'
+                            }
+                        },
+                        {
+                            id: 'm2',
+                            date: '15/11/2026',
+                            title: 'פגישת פתיחת חודש ויעדים',
+                            duration: 1.0,
+                            source: 'Google Calendar',
+                            analyzed: true,
+                            summary: 'הגדרת יעדי מכירות לחודש נובמבר ומיפוי צווארי בקבוק בתפעול.',
+                            consultantTasks: ['הכנת תסריט שיחת מכירה ללקוחות חוזרים'],
+                            clientTasks: ['אישור תסריט המכירה בפורטל'],
+                            scopeCreepDetected: null
+                        }
+                    ],
+                    timeLogs: [
+                        { id: 't1', date: '24/11', desc: 'פגישת מעקב תמחור ותזרים (סנכרון יומן)', hours: 1.5, deliverableId: 'd1', type: 'calendar' },
+                        { id: 't2', date: '21/11', desc: 'בניית מודל אקסל תמחור סדנאות', hours: 3.0, deliverableId: 'd1', type: 'manual' },
+                        { id: 't3', date: '18/11', desc: 'שיחת ווטסאפ דחופה על הצעת מחיר ללקוח', hours: 0.5, deliverableId: 'd2', type: 'whatsapp' },
+                        { id: 't4', date: '15/11', desc: 'פגישת פתיחת חודש + הכנה', hours: 1.5, deliverableId: 'd2', type: 'calendar' },
+                        { id: 't5', date: '10/11', desc: 'ניתוח הוצאות קבועות ומשתנות', hours: 2.0, deliverableId: 'd3', type: 'manual' }
+                    ],
+                    deliverables: [
+                        {
+                            id: 'd1',
+                            title: 'מודל תמחור ורווחיות לסדנאות',
+                            deadline: '28/11/2026',
+                            status: 'submitted', // 'in_progress' | 'waiting_client' | 'submitted' | 'approved'
+                            hoursSpent: 4.5,
+                            fileName: 'Mod_Pricing_Luna_v2.xlsx',
+                            waitingReason: '',
+                            approvedAt: null
+                        },
+                        {
+                            id: 'd2',
+                            title: 'תוכנית תזרים מזומנים Q1',
+                            deadline: '02/12/2026',
+                            status: 'waiting_client',
+                            hoursSpent: 2.0,
+                            fileName: '',
+                            waitingReason: 'ממתין להעלאת דוח רווח והפסד (רו"ח) ע"י הלקוחה — שעון הדד-ליין מושהה.',
+                            approvedAt: null
+                        },
+                        {
+                            id: 'd3',
+                            title: 'דוח התייעלות וצמצום הוצאות',
+                            deadline: '12/11/2026',
+                            status: 'approved',
+                            hoursSpent: 2.0,
+                            fileName: 'Luna_Cost_Optimization.pdf',
+                            waitingReason: '',
+                            approvedAt: '13/11/2026 14:22'
+                        }
+                    ],
+                    addons: []
+                },
+                {
+                    id: 'c2',
+                    name: 'קפה גליל בוטיק',
+                    contactName: 'יוסי כהן',
+                    email: 'yossi@galilcoffee.co.il',
+                    retainer: 4200,
+                    quotaHours: 8,
+                    usedHours: 9.5, // Over quota!
+                    scopeIncluded: ['ליווי הקמת סניף שני', 'בניית תפריט ותמחור מנות', 'גיוס מנהל סניף'],
+                    scopeExcluded: ['עיצוב גרפי לתפריטים', 'ייעוץ משפטי לחוזה שכירות'],
+                    meetings: [
+                        {
+                            id: 'm20',
+                            date: '22/11/2026',
+                            title: 'ראיונות עבודה למנהל סניף',
+                            duration: 2.0,
+                            source: 'Google Calendar',
+                            analyzed: true,
+                            summary: 'ראיינו 3 מועמדים. מועמד מס׳ 2 מתאים מאוד להמשך.',
+                            consultantTasks: ['שליחת חוות דעת מסכמת'],
+                            clientTasks: ['הצעת שכר למועמד המוביל'],
+                            scopeCreepDetected: null
+                        }
+                    ],
+                    timeLogs: [
+                        { id: 't21', date: '22/11', desc: 'ראיונות מועמדים (סנכרון יומן)', hours: 2.0, deliverableId: 'd21', type: 'calendar' },
+                        { id: 't22', date: '19/11', desc: 'מעבר על הצעות ספקים וציוד מטבח', hours: 3.5, deliverableId: 'd21', type: 'manual' },
+                        { id: 't23', date: '12/11', desc: 'עבודה על תמחור מנות (Food Cost)', hours: 4.0, deliverableId: 'd22', type: 'manual' }
+                    ],
+                    deliverables: [
+                        {
+                            id: 'd21',
+                            title: 'אפיון תפקיד וגיוס מנהל סניף',
+                            deadline: '30/11/2026',
+                            status: 'in_progress',
+                            hoursSpent: 5.5,
+                            fileName: '',
+                            waitingReason: '',
+                            approvedAt: null
+                        },
+                        {
+                            id: 'd22',
+                            title: 'טבלת Food Cost ותמחור תפריט',
+                            deadline: '15/11/2026',
+                            status: 'approved',
+                            hoursSpent: 4.0,
+                            fileName: 'Galil_FoodCost_Final.xlsx',
+                            waitingReason: '',
+                            approvedAt: '16/11/2026 09:15'
+                        }
+                    ],
+                    addons: []
+                },
+                {
+                    id: 'c3',
+                    name: 'טק-סולושנס בע"מ',
+                    contactName: 'מיכל אברהמי',
+                    email: 'michal@techsol.io',
+                    retainer: 7500,
+                    quotaHours: 12,
+                    usedHours: 4.0, // Healthy
+                    scopeIncluded: ['אסטרטגיית מכירות B2B', 'הטמעת תהליך CRM', 'אימון צוות מכירות'],
+                    scopeExcluded: ['פיתוח קוד או אינטגרציות API'],
+                    meetings: [
+                        {
+                            id: 'm30',
+                            date: '20/11/2026',
+                            title: 'סדנת פייפליין מכירות B2B',
+                            duration: 2.0,
+                            source: 'Google Calendar',
+                            analyzed: true,
+                            summary: 'הגדרת 5 שלבים ברורים ב-CRM וזמני תגובה ללידים נכנסים.',
+                            consultantTasks: ['שליחת מצגת הסיכום'],
+                            clientTasks: ['הגדרת השלבים ב-HubSpot'],
+                            scopeCreepDetected: null
+                        }
+                    ],
+                    timeLogs: [
+                        { id: 't31', date: '20/11', desc: 'סדנת פייפליין מכירות (יומן)', hours: 2.0, deliverableId: 'd31', type: 'calendar' },
+                        { id: 't32', date: '14/11', desc: 'מיפוי תהליך מכירה קיים', hours: 2.0, deliverableId: 'd31', type: 'manual' }
+                    ],
+                    deliverables: [
+                        {
+                            id: 'd31',
+                            title: 'ספר נהלי מכירות (Sales Playbook)',
+                            deadline: '10/12/2026',
+                            status: 'in_progress',
+                            hoursSpent: 4.0,
+                            fileName: '',
+                            waitingReason: '',
+                            approvedAt: null
+                        }
+                    ],
+                    addons: []
+                }
+            ]
+        };
+
+        // ================= HELPER FUNCTIONS =================
+
+        function getSelectedClient() {
+            return appState.clients.find(c => c.id === appState.selectedClientId) || appState.clients[0];
+        }
+
+        function calcRealHourlyRate(client) {
+            if (!client.usedHours || client.usedHours <= 0) return client.retainer;
+            return Math.round(client.retainer / client.usedHours);
+        }
+
+        function calcContractHourlyRate(client) {
+            return Math.round(client.retainer / client.quotaHours);
+        }
+
+        function calcUsagePercent(client) {
+            return Math.round((client.usedHours / client.quotaHours) * 100);
+        }
+
+        function getClientStatusBadge(client) {
+            const pct = calcUsagePercent(client);
+            if (pct >= 100) {
+                return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700 border border-rose-200"><i data-lucide="alert-octagon" class="w-3.5 h-3.5"></i> חריגת שעות (${pct}%)</span>`;
+            } else if (pct >= 80) {
+                return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> קרוב למכסה (${pct}%)</span>`;
+            }
+            return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> תקין (${pct}%)</span>`;
+        }
+
+        function getDeliverableStatusMeta(status) {
+            switch (status) {
+                case 'approved':
+                    return { label: 'אושר ע"י הלקוח', classes: 'bg-emerald-100 text-emerald-800 border-emerald-200', icon: 'check-check' };
+                case 'submitted':
+                    return { label: 'הוגש — ממתין לאישור', classes: 'bg-indigo-100 text-indigo-800 border-indigo-200', icon: 'send' };
+                case 'waiting_client':
+                    return { label: 'ממתין לחומרים מהלקוח ⏸️', classes: 'bg-amber-100 text-amber-800 border-amber-200', icon: 'pause-circle' };
+                default:
+                    return { label: 'בעבודה', classes: 'bg-slate-100 text-slate-700 border-slate-200', icon: 'loader' };
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = type === 'success'
+                ? 'bg-slate-900 text-white border-slate-700'
+                : type === 'warning'
+                ? 'bg-amber-600 text-white border-amber-500'
+                : 'bg-indigo-600 text-white border-indigo-500';
+            
+            toast.className = `flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium fade-in ${colors}`;
+            toast.innerHTML = `<i data-lucide="${type === 'warning' ? 'alert-triangle' : 'check-circle'}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function hasClientPendingActions(client) {
+            const hasPendingAddon = client.addons.some(a => a.status === 'pending');
+            const hasWaiting = client.deliverables.some(d => d.status === 'waiting_client');
+            const hasSubmitted = client.deliverables.some(d => d.status === 'submitted');
+            return hasPendingAddon || hasWaiting || hasSubmitted;
+        }
+
+        // ================= NAVIGATION & STATE UPDATERS =================
+
+        function setMode(mode) {
+            appState.mode = mode;
+            renderApp();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function setConsultantView(view, clientId = null) {
+            if (clientId) appState.selectedClientId = clientId;
+            appState.consultantView = view;
+            renderApp();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function setClientDetailTab(tab) {
+            appState.clientDetailTab = tab;
+            renderApp();
+        }
+
+        function setClientPortalTab(tab) {
+            appState.clientPortalTab = tab;
+            renderApp();
+        }
+
+        function updateHeaderUI() {
+            const modes = ['consultant', 'client', 'spec'];
+            modes.forEach(m => {
+                const btn = document.getElementById(`btn-mode-${m}`);
+                if (appState.mode === m) {
+                    btn.className = 'flex-1 md:flex-none relative flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-sm font-bold transition-all bg-white text-indigo-700 shadow-sm';
+                } else {
+                    btn.className = 'flex-1 md:flex-none relative flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all text-slate-600 hover:text-slate-900';
+                }
+            });
+
+            // Show notification dot on Client Portal button if selected client has pending items
+            const client = getSelectedClient();
+            const dot = document.getElementById('client-notif-dot');
+            if (hasClientPendingActions(client) && appState.mode !== 'client') {
+                dot.classList.remove('hidden');
+            } else {
+                dot.classList.add('hidden');
+            }
+
+            // Toggle Quick Time buttons
+            const headerAction = document.getElementById('header-quick-action');
+            const mobileFab = document.getElementById('mobile-fab-time');
+            if (appState.mode === 'consultant') {
+                headerAction.classList.remove('md:hidden');
+                headerAction.classList.add('md:flex');
+                mobileFab.classList.remove('hidden');
+            } else {
+                headerAction.classList.add('md:hidden');
+                headerAction.classList.remove('md:flex');
+                mobileFab.classList.add('hidden');
+            }
+        }
+
+        // ================= MODALS LOGIC =================
+
+        function openQuickTimeModal(preselectedClientId = null) {
+            const select = document.getElementById('qt-client');
+            select.innerHTML = appState.clients.map(c => `<option value="${c.id}" ${(preselectedClientId || appState.selectedClientId) === c.id ? 'selected' : ''}>${c.name} (${c.contactName})</option>`).join('');
+            populateQuickTimeDeliverables();
+            document.getElementById('qt-desc').value = '';
+            document.getElementById('modal-quick-time').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function populateQuickTimeDeliverables() {
+            const cId = document.getElementById('qt-client').value;
+            const client = appState.clients.find(c => c.id === cId);
+            const delSelect = document.getElementById('qt-deliverable');
+            delSelect.innerHTML = `<option value="">ללא שיוך לתוצר ספציפי</option>` +
+                client.deliverables.map(d => `<option value="${d.id}">${d.title}</option>`).join('');
+        }
+
+        function selectQuickDuration(val, btnEl) {
+            document.getElementById('qt-duration').value = val;
+            document.querySelectorAll('.qt-dur-btn').forEach(b => {
+                b.className = 'qt-dur-btn border border-slate-200 rounded-xl py-2 text-xs font-semibold hover:bg-indigo-50 hover:border-indigo-300';
+            });
+            btnEl.className = 'qt-dur-btn border border-indigo-600 bg-indigo-50 text-indigo-700 rounded-xl py-2 text-xs font-semibold';
+        }
+
+        function submitQuickTime() {
+            const cId = document.getElementById('qt-client').value;
+            const delId = document.getElementById('qt-deliverable').value;
+            const hours = parseFloat(document.getElementById('qt-duration').value);
+            const desc = document.getElementById('qt-desc').value.trim() || 'שיחה / עבודה שוטפת';
+
+            const client = appState.clients.find(c => c.id === cId);
+            const prevPct = calcUsagePercent(client);
+            client.usedHours = Math.round((client.usedHours + hours) * 100) / 100;
+            client.timeLogs.unshift({
+                id: 't_' + Date.now(),
+                date: 'היום',
+                desc: desc,
+                hours: hours,
+                deliverableId: delId,
+                type: 'manual'
+            });
+
+            if (delId) {
+                const del = client.deliverables.find(d => d.id === delId);
+                if (del) del.hoursSpent = Math.round((del.hoursSpent + hours) * 100) / 100;
+            }
+
+            closeModal('modal-quick-time');
+            const newPct = calcUsagePercent(client);
+            if (newPct >= 100 && prevPct < 100) {
+                showToast(`שים לב! ${client.name} חרגו מ-100% ממכסת החוזה!`, 'warning');
+            } else if (newPct >= 80 && prevPct < 80) {
+                showToast(`התראה: ${client.name} חצו 80% ממכסת השעות.`, 'warning');
+            } else {
+                showToast(`נוספו ${hours} שעות לתיק של ${client.name}. השכר השעתי עודכן.`);
+            }
+            renderApp();
+        }
+
+        function openBoundaryModal(reasonType = 'hours', customContext = '') {
+            const client = getSelectedClient();
+            const subtitle = document.getElementById('boundary-subtitle');
+            const waText = document.getElementById('boundary-whatsapp-text');
+            const addonTitle = document.getElementById('addon-title');
+
+            if (reasonType === 'scope') {
+                subtitle.textContent = `זוהה נושא מחוץ לחוזה אצל ${client.name} (${client.contactName}). בחרי איך לטפל בחריגה בצורה מקצועית:`;
+                waText.value = `היי ${client.contactName}, שמחה מאוד לעזור ולקדם את העסק! 😊\nרק משקפת בעדינות שנושא ${customContext || 'ניהול הקמפיין הממומן'} אינו כלול בחבילת הליווי הנוכחית שלנו.\nאשמח מאוד שנצרף אותו כנספח תוספת לחוזה כדי לתת לו את מלוא תשומת הלב — שלחתי לך הצעה מסודרת בפורטל הלקוח.`;
+                addonTitle.value = customContext || 'בניית תקציב וליווי קמפיין חגים';
+            } else {
+                const pct = calcUsagePercent(client);
+                subtitle.textContent = `ניצול השעות של ${client.name} עומד על ${pct}% (${client.usedHours}/${client.quotaHours} שעות).`;
+                waText.value = `היי ${client.contactName}, כיף לראות את ההתקדמות החודש! 🌟\nרק מעדכנת בשקיפות שאנחנו כרגע על ${client.usedHours} מתוך ${client.quotaHours} שעות הליווי החודשיות שלנו.\nאיך תרצה שנמשיך? אפשר להעביר את הנושא הבא לפגישה של חודש הבא, או שאוסיף לך חבילת תגבור של שעתיים בפורטל הלקוח.`;
+                addonTitle.value = 'חבילת תגבור שעות ליווי חודש נובמבר';
+            }
+
+            document.getElementById('modal-boundary').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function copyWhatsAppTemplate() {
+            const textarea = document.getElementById('boundary-whatsapp-text');
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast('טיוטת ההודעה הועתקה! מוכנה להדבקה בווטסאפ.');
+            } catch (err) {
+                showToast('לא ניתן להעתיק אוטומטית, אנא סמני והעתיקי ידנית.', 'warning');
+            }
+        }
+
+        function sendAddonToClient() {
+            const client = getSelectedClient();
+            const title = document.getElementById('addon-title').value.trim();
+            const price = parseInt(document.getElementById('addon-price').value) || 0;
+            const hours = parseFloat(document.getElementById('addon-hours').value) || 0;
+
+            if (!title) {
+                showToast('נא להזין תיאור לתוספת', 'warning');
+                return;
+            }
+
+            client.addons.unshift({
+                id: 'ad_' + Date.now(),
+                title,
+                price,
+                hours,
+                status: 'pending', // 'pending' | 'approved'
+                createdAt: 'היום'
+            });
+
+            closeModal('modal-boundary');
+            showToast('נספח התוספת נשלח לפורטל הלקוח! עברי ל"פורטל לקוח" למעלה כדי לאשר אותו.', 'info');
+            renderApp();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // ================= INTERACTIVE ACTIONS =================
+
+        function simulateAnalyzeMeeting(meetingId) {
+            const client = getSelectedClient();
+            const meeting = client.meetings.find(m => m.id === meetingId);
+            if (!meeting) return;
+
+            const btn = document.getElementById(`btn-analyze-${meetingId}`);
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> מנתח תמלול מול סעיפי החוזה...`;
+                lucide.createIcons();
+            }
+
+            setTimeout(() => {
+                meeting.analyzed = true;
+                showToast('הניתוח הושלם! המערכת זיהתה חריגת תוכן מול החוזה.', 'warning');
+                renderApp();
+            }, 900);
+        }
+
+        function updateDeliverableStatus(delId, newStatus) {
+            const client = getSelectedClient();
+            const del = client.deliverables.find(d => d.id === delId);
+            if (!del) return;
+
+            del.status = newStatus;
+            if (newStatus === 'waiting_client') {
+                del.waitingReason = 'ממתין להעלאת חומרים/אישור מהלקוח — שעון הדד-ליין נעצר אוטומטית.';
+                showToast('התוצר סומן כ"ממתין ללקוח". שעון הדד-ליין נעצר והלקוח קיבל התראה בפורטל.');
+            } else if (newStatus === 'submitted') {
+                del.fileName = del.fileName || 'Deliverable_Final_v1.pdf';
+                del.waitingReason = '';
+                showToast('התוצר הוגש בהצלחה ומופיע כעת לאישור (Sign-off) בפורטל הלקוח!');
+            }
+            renderApp();
+        }
+
+        // Client Portal Actions
+        function clientApproveDeliverable(delId) {
+            const client = getSelectedClient();
+            const del = client.deliverables.find(d => d.id === delId);
+            if (!del) return;
+
+            const now = new Date();
+            const timeStr = `${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+            del.status = 'approved';
+            del.approvedAt = timeStr;
+            showToast('אישור קבלת התוצר (Sign-off) נרשם עם חותמת זמן ועדכן את היועצת!');
+            renderApp();
+        }
+
+        function clientUploadRequestedMaterial(delId) {
+            const client = getSelectedClient();
+            const del = client.deliverables.find(d => d.id === delId);
+            if (!del) return;
+
+            del.status = 'in_progress';
+            del.waitingReason = '';
+            showToast('הקובץ הועלה בהצלחה! שעון הדד-ליין חזר לפעול והיועצת קיבלה עדכון.');
+            renderApp();
+        }
+
+        function clientApproveAddon(addonId) {
+            const client = getSelectedClient();
+            const addon = client.addons.find(a => a.id === addonId);
+            if (!addon) return;
+
+            addon.status = 'approved';
+            client.retainer += addon.price;
+            client.quotaHours += addon.hours;
+            showToast(`התוספת אושרה! מכסת החוזה עודכנה ל-${client.quotaHours} שעות (₪${client.retainer.toLocaleString()}).`);
+            renderApp();
+        }
+
+        // AI Contract Wizard Simulation
+        function simulateContractParse() {
+            const zone = document.getElementById('wizard-dropzone');
+            zone.innerHTML = `
+                <div class="flex flex-col items-center py-6 text-indigo-600">
+                    <i data-lucide="sparkles" class="w-10 h-10 animate-pulse mb-3"></i>
+                    <p class="font-bold text-base">מנוע ה-AI קורא את החוזה (חוזה_ליווי_אורן_נכסים.pdf)...</p>
+                    <p class="text-xs text-slate-500 mt-1">מחלץ שעות, תוצרים, דד-ליינים וגבולות גזרה</p>
+                </div>
+            `;
+            lucide.createIcons();
+
+            setTimeout(() => {
+                appState.wizardParsed = true;
+                showToast('החוזה פורק בהצלחה! בדקי את הנתונים ואשרי הקמה.');
+                renderApp();
+            }, 1100);
+        }
+
+        function saveWizardContract() {
+            const name = document.getElementById('wiz-name').value.trim() || 'אורן נכסים בע"מ';
+            const contact = document.getElementById('wiz-contact').value.trim() || 'אורן שפירא';
+            const retainer = parseInt(document.getElementById('wiz-retainer').value) || 6000;
+            const quota = parseFloat(document.getElementById('wiz-quota').value) || 10;
+
+            const newClient = {
+                id: 'c_' + Date.now(),
+                name,
+                contactName: contact,
+                email: 'oren@oren-assets.co.il',
+                retainer,
+                quotaHours: quota,
+                usedHours: 0,
+                scopeIncluded: ['ליווי עסקי ואסטרטגיית צמיחה', 'בניית תסריטי מכירה לצוות', 'בקרה פיננסית חודשית'],
+                scopeExcluded: ['ייעוץ משפטי או חוזי שכירות', 'ניהול רשתות חברתיות'],
+                meetings: [],
+                timeLogs: [],
+                deliverables: [
+                    { id: 'dn1', title: 'תוכנית אסטרטגית לשנת 2027', deadline: '15/12/2026', status: 'in_progress', hoursSpent: 0, fileName: '', waitingReason: '', approvedAt: null },
+                    { id: 'dn2', title: 'ספר תסריטי מכירה לסוכנים', deadline: '28/12/2026', status: 'in_progress', hoursSpent: 0, fileName: '', waitingReason: '', approvedAt: null }
+                ],
+                addons: []
+            };
+
+            appState.clients.unshift(newClient);
+            appState.selectedClientId = newClient.id;
+            appState.wizardParsed = false;
+            showToast(`תיק הלקוח "${name}" הוקם וקישור פורטל הלקוח מוכן!`);
+            setConsultantView('client_detail', newClient.id);
+        }
+
+        // ================= RENDERING FUNCTIONS =================
+
+        function renderApp() {
+            updateHeaderUI();
+            const root = document.getElementById('app-root');
+
+            if (appState.mode === 'consultant') {
+                if (appState.consultantView === 'dashboard') {
+                    root.innerHTML = renderConsultantDashboard();
+                } else if (appState.consultantView === 'client_detail') {
+                    root.innerHTML = renderClientDetail();
+                } else if (appState.consultantView === 'contract_wizard') {
+                    root.innerHTML = renderContractWizard();
+                }
+            } else if (appState.mode === 'client') {
+                root.innerHTML = renderClientPortal();
+            } else {
+                root.innerHTML = renderSpecView();
+            }
+
+            lucide.createIcons();
+        }
+
+        // --- VIEW 1: CONSULTANT DASHBOARD ---
+        function renderConsultantDashboard() {
+            const totalRetainers = appState.clients.reduce((sum, c) => sum + c.retainer, 0);
+            const totalHours = appState.clients.reduce((sum, c) => sum + c.usedHours, 0);
+            const avgHourly = totalHours > 0 ? Math.round(totalRetainers / totalHours) : 0;
+            const alertClientsCount = appState.clients.filter(c => calcUsagePercent(c) >= 80).length;
+
+            return `
+            <div class="fade-in space-y-6">
+                <!-- Interactive Prototype Guide Banner -->
+                <div class="bg-gradient-to-l from-indigo-600 to-violet-600 rounded-2xl p-5 text-white shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div>
+                        <div class="inline-flex items-center gap-1.5 bg-white/20 px-2.5 py-0.5 rounded-full text-xs font-semibold mb-1.5">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> אב-טיפוס אינטראקטיבי חי
+                        </div>
+                        <h1 class="text-xl sm:text-2xl font-bold">שלום נועה, הנה תמונת המצב של החוזים שלך</h1>
+                        <p class="text-indigo-100 text-sm mt-1">לחצי על <strong>סטודיו לונה</strong> כדי להתנסות בזיהוי חריגות AI, שליחת תוספת ללקוח, ומעבר חי ל<strong>פורטל הלקוח</strong>.</p>
+                    </div>
+                    <button onclick="appState.wizardParsed=false; setConsultantView('contract_wizard')"
+                        class="shrink-0 bg-white text-indigo-700 hover:bg-indigo-50 px-4 py-2.5 rounded-xl text-sm font-bold shadow-sm flex items-center gap-2 transition-all">
+                        <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                        העלאת חוזה חדש (AI)
+                    </button>
+                </div>
+
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
+                            <span>הכנסה מריטיינרים החודש</span>
+                            <i data-lucide="wallet" class="w-4 h-4 text-indigo-500"></i>
+                        </div>
+                        <div class="text-2xl font-extrabold text-slate-900">₪${totalRetainers.toLocaleString()}</div>
+                        <div class="text-xs text-emerald-600 font-medium mt-1">${appState.clients.length} חוזים פעילים</div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm relative overflow-hidden">
+                        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
+                            <span class="flex items-center gap-1">שכר שעתי אמיתי ממוצע <span class="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">🔒 פרטי</span></span>
+                            <i data-lucide="trending-up" class="w-4 h-4 text-emerald-500"></i>
+                        </div>
+                        <div class="text-2xl font-extrabold text-slate-900">₪${avgHourly} <span class="text-sm font-normal text-slate-500">/ שעה</span></div>
+                        <div class="text-xs text-slate-500 mt-1">מחושב לפי ${totalHours} שעות בפועל</div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-rose-200 bg-rose-50/30 shadow-sm">
+                        <div class="flex items-center justify-between text-rose-700 text-xs font-semibold mb-2">
+                            <span>התראות חריגת חוזה</span>
+                            <i data-lucide="shield-alert" class="w-4 h-4 text-rose-500"></i>
+                        </div>
+                        <div class="text-2xl font-extrabold text-rose-700">${alertClientsCount} לקוחות</div>
+                        <div class="text-xs text-rose-600 font-medium mt-1">חצו 80% מהמכסה או זוהתה חריגה</div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
+                            <span>תוצרים להגשה השבוע</span>
+                            <i data-lucide="calendar-check" class="w-4 h-4 text-amber-500"></i>
+                        </div>
+                        <div class="text-2xl font-extrabold text-slate-900">3 תוצרים</div>
+                        <div class="text-xs text-amber-600 font-medium mt-1">1 מושהה (ממתין לחומרים מלקוח)</div>
+                    </div>
+                </div>
+
+                <!-- Clients Table / Cards -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">לקוחות וחוזים פעילים</h2>
+                            <p class="text-xs text-slate-500">מעקב בזמן אמת אחר ניצול שעות, רווחיות אמיתית וסטטוס תוצרים</p>
+                        </div>
+                    </div>
+
+                    <div class="divide-y divide-slate-100">
+                        ${appState.clients.map(c => {
+                            const pct = calcUsagePercent(c);
+                            const realRate = calcRealHourlyRate(c);
+                            const contractRate = calcContractHourlyRate(c);
+                            const rateDropped = realRate < contractRate;
+                            const barColor = pct >= 100 ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
+
+                            return `
+                            <div onclick="setConsultantView('client_detail', '${c.id}')"
+                                class="p-5 hover:bg-slate-50/90 transition-colors cursor-pointer flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                                <!-- Client Identity -->
+                                <div class="flex items-center gap-3.5 min-w-[220px]">
+                                    <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 font-extrabold flex items-center justify-center text-base border border-indigo-100 shrink-0">
+                                        ${c.name.slice(0, 2)}
+                                    </div>
+                                    <div>
+                                        <div class="font-bold text-slate-900 flex items-center gap-2">
+                                            ${c.name}
+                                            ${c.meetings.some(m => m.scopeCreepDetected && !m.analyzed) ? `<span class="text-[10px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-bold">פגישה ממתינה לניתוח AI</span>` : ''}
+                                        </div>
+                                        <div class="text-xs text-slate-500">${c.contactName} • ריטיינר ₪${c.retainer.toLocaleString()}</div>
+                                    </div>
+                                </div>
+
+                                <!-- Quota Progress -->
+                                <div class="flex-1 max-w-xs w-full">
+                                    <div class="flex items-center justify-between text-xs mb-1.5">
+                                        <span class="font-semibold text-slate-700">${c.usedHours} / ${c.quotaHours} שעות</span>
+                                        ${getClientStatusBadge(c)}
+                                    </div>
+                                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                        <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${Math.min(pct, 100)}%"></div>
+                                    </div>
+                                </div>
+
+                                <!-- Real Hourly Rate (Private) -->
+                                <div class="flex items-center justify-between lg:justify-end gap-6">
+                                    <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2 min-w-[145px]">
+                                        <div class="text-[10px] text-slate-500 font-semibold flex items-center gap-1">
+                                            <i data-lucide="lock" class="w-3 h-3"></i> שכר שעתי אמיתי
+                                        </div>
+                                        <div class="text-base font-extrabold ${rateDropped ? 'text-rose-600' : 'text-slate-900'} flex items-baseline gap-1.5">
+                                            ₪${realRate}
+                                            <span class="text-[11px] font-normal text-slate-400">(יעד: ₪${contractRate})</span>
+                                        </div>
+                                    </div>
+
+                                    <button class="text-indigo-600 hover:text-indigo-800 text-sm font-bold flex items-center gap-1 shrink-0">
+                                        <span>לתיק הלקוח</span>
+                                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+
+        // --- VIEW 2: CONSULTANT CLIENT DETAIL ---
+        function renderClientDetail() {
+            const c = getSelectedClient();
+            const pct = calcUsagePercent(c);
+            const realRate = calcRealHourlyRate(c);
+            const contractRate = calcContractHourlyRate(c);
+            const barColor = pct >= 100 ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
+
+            return `
+            <div class="fade-in space-y-6">
+                <!-- Breadcrumb & Top Bar -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <button onclick="setConsultantView('dashboard')" class="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600">
+                            <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                        </button>
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h1 class="text-2xl font-extrabold text-slate-900">${c.name}</h1>
+                                ${getClientStatusBadge(c)}
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">איש קשר: ${c.contactName} (${c.email}) • חוזה חודשי: ₪${c.retainer.toLocaleString()}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button onclick="setMode('client')" class="flex items-center gap-1.5 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 px-3.5 py-2 rounded-xl text-xs font-bold transition-all">
+                            <i data-lucide="external-link" class="w-4 h-4"></i>
+                            צפה בפורטל הלקוח
+                        </button>
+                        <button onclick="openBoundaryModal('hours')" class="flex items-center gap-1.5 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 px-3.5 py-2 rounded-xl text-xs font-bold transition-all">
+                            <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                            הצבת גבולות / תוספת
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Summary Strip: Shared vs Private -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Shared Hours Bar -->
+                    <div class="md:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                                ניצול מכסת החוזה
+                                <span class="text-[11px] font-medium bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> משותף בפורטל</span>
+                            </span>
+                            <span class="text-sm font-extrabold text-slate-900">${c.usedHours} / ${c.quotaHours} שעות (${pct}%)</span>
+                        </div>
+                        <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden mb-3">
+                            <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${Math.min(pct, 100)}%"></div>
+                        </div>
+                        <div class="flex flex-wrap gap-2 text-xs">
+                            <span class="text-slate-500 font-semibold">כלול בחוזה:</span>
+                            ${c.scopeIncluded.map(s => `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">${s}</span>`).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Private Real Hourly Rate -->
+                    <div class="bg-slate-900 text-white p-5 rounded-2xl shadow-sm flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-300 flex items-center gap-1">
+                                <i data-lucide="lock" class="w-3.5 h-3.5 text-amber-400"></i> שכר שעתי אמיתי (פרטי ליועצת)
+                            </span>
+                        </div>
+                        <div class="my-2">
+                            <span class="text-3xl font-extrabold ${realRate < contractRate ? 'text-rose-400' : 'text-emerald-400'}">₪${realRate}</span>
+                            <span class="text-xs text-slate-400 mr-1">/ שעה בפועל</span>
+                        </div>
+                        <div class="text-xs text-slate-400">
+                            תעריף מתוכנן בחוזה: <strong class="text-white">₪${contractRate}</strong> לשעה
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Inner Tabs -->
+                <div class="flex items-center gap-2 border-b border-slate-200">
+                    <button onclick="setClientDetailTab('time_ai')"
+                        class="px-4 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${appState.clientDetailTab === 'time_ai' ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        פגישות, ניתוח חריגות וזמן
+                    </button>
+                    <button onclick="setClientDetailTab('deliverables')"
+                        class="px-4 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${appState.clientDetailTab === 'deliverables' ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">
+                        <i data-lucide="folder-check" class="w-4 h-4"></i>
+                        תוצרים ודד-ליינים (${c.deliverables.length})
+                    </button>
+                </div>
+
+                ${appState.clientDetailTab === 'time_ai' ? renderClientTimeAndAI(c) : renderClientDeliverables(c)}
+            </div>
+            `;
+        }
+
+        function renderClientTimeAndAI(c) {
+            return `
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Left 2 Cols: Synced Meetings & AI Scope Creep Engine -->
+                <div class="lg:col-span-2 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-bold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="video" class="w-4 h-4 text-indigo-600"></i>
+                            פגישות מסונכרנות וניתוח חריגות (AI Scope Creep)
+                        </h3>
+                        <span class="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full font-semibold flex items-center gap-1">
+                            <i data-lucide="refresh-cw" class="w-3 h-3"></i> Google Calendar מסונכרן
+                        </span>
+                    </div>
+
+                    ${c.meetings.length === 0 ? `<div class="bg-white p-6 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">אין עדיין פגישות מתועדות ללקוח זה.</div>` : ''}
+
+                    ${c.meetings.map(m => `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <div class="font-bold text-slate-900 text-base">${m.title}</div>
+                                <div class="text-xs text-slate-500">${m.date} • משך: ${m.duration} שעות • מקור: ${m.source}</div>
+                            </div>
+                            ${!m.analyzed ? `
+                            <button id="btn-analyze-${m.id}" onclick="simulateAnalyzeMeeting('${m.id}')"
+                                class="flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition-all">
+                                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                                נתח תמלול פגישה מול החוזה (AI)
+                            </button>
+                            ` : `
+                            <span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+                                <i data-lucide="check" class="w-3.5 h-3.5"></i> נותח ע"י AI
+                            </span>
+                            `}
+                        </div>
+
+                        ${m.analyzed ? `
+                        <!-- AI Summary (Shared) -->
+                        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 text-xs space-y-2">
+                            <div class="flex items-center justify-between">
+                                <strong class="text-slate-800">סיכום אוטומטי ומשימות:</strong>
+                                <span class="text-[10px] text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> משותף בפורטל</span>
+                            </div>
+                            <p class="text-slate-600 leading-relaxed">${m.summary}</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                                <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+                                    <span class="font-bold text-indigo-700 block mb-1">באחריות היועצת:</span>
+                                    ${m.consultantTasks.map(t => `<div class="text-slate-600">• ${t}</div>`).join('')}
+                                </div>
+                                <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+                                    <span class="font-bold text-amber-700 block mb-1">באחריות הלקוח:</span>
+                                    ${m.clientTasks.map(t => `<div class="text-slate-600">• ${t}</div>`).join('')}
+                                </div>
+                            </div>
+                        </div>
+
+                        ${m.scopeCreepDetected ? `
+                        <!-- Private Scope Creep Alert -->
+                        <div class="bg-rose-50 border-2 border-rose-200 rounded-xl p-4 space-y-2.5">
+                            <div class="flex items-center justify-between flex-wrap gap-2">
+                                <span class="text-xs font-extrabold text-rose-800 flex items-center gap-1.5">
+                                    <i data-lucide="alert-octagon" class="w-4 h-4 text-rose-600"></i>
+                                    ${m.scopeCreepDetected.flag}
+                                </span>
+                                <span class="text-[10px] font-bold bg-rose-200/70 text-rose-900 px-2 py-0.5 rounded-full">🔒 פרטי ליועצת בלבד</span>
+                            </div>
+                            <p class="text-xs italic text-rose-900 bg-white/80 p-2.5 rounded-lg border border-rose-100">${m.scopeCreepDetected.quote}</p>
+                            <p class="text-xs text-rose-800"><strong>הצלבה מול החוזה:</strong> ${m.scopeCreepDetected.reason}</p>
+                            <div class="pt-1 flex flex-wrap gap-2">
+                                <button onclick="openBoundaryModal('scope', 'בניית וניהול קמפיין אינסטגרם לחגים')"
+                                    class="bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                    הפק טיוטת גבולות / שלח נספח תוספת (Add-on)
+                                </button>
+                            </div>
+                        </div>
+                        ` : ''}
+                        ` : `
+                        <p class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-300">
+                            לחצי על <strong>"נתח תמלול פגישה מול החוזה"</strong> כדי לראות איך המערכת מסכמת את הפגישה ומאתרת אוטומטית חריגה מתכולת החוזה!
+                        </p>
+                        `}
+                    </div>
+                    `).join('')}
+
+                    <!-- Sent Add-ons Status -->
+                    ${c.addons.length > 0 ? `
+                    <div class="bg-white rounded-2xl border border-indigo-200 p-5 shadow-sm">
+                        <h4 class="font-bold text-sm text-indigo-900 mb-3 flex items-center gap-2">
+                            <i data-lucide="file-plus" class="w-4 h-4"></i> נספחי תוספת (Add-ons) שנשלחו ללקוח
+                        </h4>
+                        <div class="space-y-2">
+                            ${c.addons.map(a => `
+                            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                <div>
+                                    <div class="font-bold text-slate-900">${a.title}</div>
+                                    <div class="text-slate-500">₪${a.price.toLocaleString()} • +${a.hours} שעות למכסה</div>
+                                </div>
+                                ${a.status === 'approved'
+                                    ? `<span class="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-bold">אושר ע"י הלקוח ✓</span>`
+                                    : `<span class="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full font-bold">ממתין לאישור בפורטל</span>`}
+                            </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    ` : ''}
+                </div>
+
+                <!-- Right Col: Time Log & Contract Exclusions -->
+                <div class="space-y-4">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="font-bold text-slate-900 text-sm">יומן שעות אחרון</h3>
+                            <button onclick="openQuickTimeModal('${c.id}')" class="text-xs font-bold text-indigo-600 hover:underline">+ הוסף זמן</button>
+                        </div>
+                        <div class="space-y-2.5">
+                            ${c.timeLogs.map(t => `
+                            <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 last:border-0 last:pb-0 text-xs">
+                                <div>
+                                    <div class="font-medium text-slate-800">${t.desc}</div>
+                                    <div class="text-[11px] text-slate-400 mt-0.5">${t.date}</div>
+                                </div>
+                                <span class="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md shrink-0">${t.hours} ש׳</span>
+                            </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <div class="bg-rose-50/60 rounded-2xl border border-rose-200/80 p-4">
+                        <h4 class="font-bold text-xs text-rose-900 mb-2 flex items-center gap-1.5">
+                            <i data-lucide="ban" class="w-3.5 h-3.5 text-rose-600"></i> מה מחוץ לחוזה (גבולות גזרה)
+                        </h4>
+                        <ul class="text-xs text-rose-800 space-y-1">
+                            ${c.scopeExcluded.map(e => `<li>• ${e}</li>`).join('')}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+
+        function renderClientDeliverables(c) {
+            return `
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="font-bold text-slate-900">כספת תוצרים ודד-ליינים לפי החוזה</h3>
+                        <p class="text-xs text-slate-500">כולל שיוך שעות לכל תוצר ואפשרות עצירת שעון דד-ליין כאשר ממתינים לחומרים מהלקוח.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    ${c.deliverables.map(d => {
+                        const meta = getDeliverableStatusMeta(d.status);
+                        return `
+                        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+                            <div>
+                                <div class="flex items-start justify-between gap-2 mb-2">
+                                    <h4 class="font-bold text-slate-900 text-base">${d.title}</h4>
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 ${meta.classes}">
+                                        ${meta.label}
+                                    </span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 mb-3">
+                                    <span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> דד-ליין: <strong>${d.deadline}</strong></span>
+                                    <span class="flex items-center gap-1 text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md"><i data-lucide="clock" class="w-3.5 h-3.5"></i> הושקעו: <strong>${d.hoursSpent} שעות</strong></span>
+                                </div>
+
+                                ${d.fileName ? `
+                                <div class="flex items-center gap-2 text-xs bg-indigo-50/70 text-indigo-800 px-3 py-2 rounded-xl border border-indigo-100 mb-2">
+                                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                                    <span class="font-medium truncate">${d.fileName}</span>
+                                </div>` : ''}
+
+                                ${d.status === 'waiting_client' ? `
+                                <div class="text-xs bg-amber-50 text-amber-900 p-3 rounded-xl border border-amber-200">
+                                    <strong>שעון דד-ליין מושהה:</strong> ${d.waitingReason}
+                                </div>` : ''}
+
+                                ${d.status === 'approved' ? `
+                                <div class="text-xs text-emerald-700 font-medium flex items-center gap-1.5 mt-1">
+                                    <i data-lucide="check-circle" class="w-4 h-4"></i> אושר דיגיטלית (Sign-off) בתאריך ${d.approvedAt}
+                                </div>` : ''}
+                            </div>
+
+                            ${d.status !== 'approved' ? `
+                            <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+                                ${d.status !== 'submitted' ? `
+                                <button onclick="updateDeliverableStatus('${d.id}', 'submitted')"
+                                    class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+                                    <i data-lucide="upload" class="w-3.5 h-3.5"></i> הגש תוצר ללקוח
+                                </button>` : ''}
+                                ${d.status !== 'waiting_client' ? `
+                                <button onclick="updateDeliverableStatus('${d.id}', 'waiting_client')"
+                                    class="flex-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+                                    <i data-lucide="pause-circle" class="w-3.5 h-3.5"></i> סמן "ממתין ללקוח"
+                                </button>` : ''}
+                            </div>` : ''}
+                        </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+            `;
+        }
+
+        // --- VIEW 3: AI CONTRACT WIZARD ---
+        function renderContractWizard() {
+            return `
+            <div class="fade-in max-w-3xl mx-auto space-y-6">
+                <div class="flex items-center gap-3">
+                    <button onclick="setConsultantView('dashboard')" class="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600">
+                        <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                    </button>
+                    <div>
+                        <h1 class="text-2xl font-extrabold text-slate-900">אשף הקמת חוזה חכם (AI Parser)</h1>
+                        <p class="text-xs text-slate-500">העלי קובץ PDF של החוזה והמערכת תפרק אותו אוטומטית ללוח בקרה חי.</p>
+                    </div>
+                </div>
+
+                ${!appState.wizardParsed ? `
+                <div id="wizard-dropzone" onclick="simulateContractParse()"
+                    class="bg-white border-2 border-dashed border-indigo-300 hover:border-indigo-500 hover:bg-indigo-50/40 rounded-2xl p-12 text-center cursor-pointer transition-all shadow-sm">
+                    <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="file-up" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-900 mb-1">לחצי כאן להדמיית העלאת חוזה PDF</h3>
+                    <p class="text-sm text-slate-500 mb-4">לדוגמה: <span class="font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-700">חוזה_ליווי_אורן_נכסים.pdf</span></p>
+                    <span class="inline-flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        סרוק חוזה לדוגמה עם AI
+                    </span>
+                </div>
+                ` : `
+                <div class="bg-white rounded-2xl border border-indigo-200 p-6 shadow-sm space-y-5 fade-in">
+                    <div class="flex items-center gap-2 text-emerald-700 bg-emerald-50 px-3.5 py-2.5 rounded-xl border border-emerald-200 text-sm font-bold">
+                        <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                        החוזה פורק בהצלחה! הנתונים הבאים חולצו אוטומטית מה-PDF וניתנים לעריכה:
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">שם העסק / הלקוח</label>
+                            <input id="wiz-name" type="text" value='אורן נכסים בע"מ' class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">איש קשר</label>
+                            <input id="wiz-contact" type="text" value="אורן שפירא" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">ריטיינר חודשי (₪)</label>
+                            <input id="wiz-retainer" type="number" value="6000" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">מכסת שעות חודשית</label>
+                            <input id="wiz-quota" type="number" value="10" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <h4 class="text-xs font-bold text-slate-800 mb-2">תוצרים ודד-ליינים שחולצו:</h4>
+                            <ul class="text-xs text-slate-600 space-y-1.5">
+                                <li>• תוכנית אסטרטגית 2027 (עד 15/12/2026)</li>
+                                <li>• ספר תסריטי מכירה לסוכנים (עד 28/12/2026)</li>
+                            </ul>
+                        </div>
+                        <div class="bg-rose-50/70 p-4 rounded-xl border border-rose-200">
+                            <h4 class="text-xs font-bold text-rose-900 mb-2">גבולות גזרה (מה לא כלול בחוזה):</h4>
+                            <ul class="text-xs text-rose-800 space-y-1.5">
+                                <li>• ייעוץ משפטי או חוזי שכירות</li>
+                                <li>• ניהול רשתות חברתיות שוטף</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button onclick="appState.wizardParsed=false; setConsultantView('dashboard')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">ביטול</button>
+                        <button onclick="saveWizardContract()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl text-sm font-bold shadow-sm flex items-center gap-2">
+                            <i data-lucide="rocket" class="w-4 h-4"></i>
+                            שמור והפק קישור לפורטל הלקוח
+                        </button>
+                    </div>
+                </div>
+                `}
+            </div>
+            `;
+        }
+
+        // --- VIEW 4: CLIENT PORTAL (SIDE B) ---
+        function renderClientPortal() {
+            const c = getSelectedClient();
+            const pct = calcUsagePercent(c);
+            const remaining = Math.max(0, Math.round((c.quotaHours - c.usedHours) * 10) / 10);
+            const pendingAddons = c.addons.filter(a => a.status === 'pending');
+            const waitingDeliverables = c.deliverables.filter(d => d.status === 'waiting_client');
+
+            return `
+            <div class="fade-in max-w-4xl mx-auto space-y-6">
+                <!-- Simulation Context Strip -->
+                <div class="bg-slate-800 text-slate-200 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        <span><strong>מצב תצוגת לקוח (Magic Link — ללא סיסמה):</strong> צופה כעת בפורטל של</span>
+                        <select onchange="appState.selectedClientId=this.value; renderApp();" class="bg-slate-700 text-white rounded-lg px-2 py-1 font-bold border border-slate-600 outline-none">
+                            ${appState.clients.map(cl => `<option value="${cl.id}" ${cl.id === c.id ? 'selected' : ''}>${cl.name} (${cl.contactName})</option>`).join('')}
+                        </select>
+                    </div>
+                    <span class="text-slate-400">🔒 נתונים רגישים (שכר שעתי) מוסתרים כאן</span>
+                </div>
+
+                <!-- Client Welcome Header -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                        <div>
+                            <span class="text-xs font-bold text-indigo-600 uppercase tracking-wider">פורטל ליווי עסקי אישי</span>
+                            <h1 class="text-2xl font-extrabold text-slate-900 mt-0.5">שלום ${c.contactName}, ${c.name} 👋</h1>
+                            <p class="text-xs text-slate-500 mt-1">ליווי עסקי מאת נועה ברק • שקיפות מלאה על שעות, תוצרים ומשימות</p>
+                        </div>
+                        <div class="bg-indigo-50 border border-indigo-100 rounded-2xl px-4 py-3 text-center shrink-0">
+                            <div class="text-xs text-indigo-700 font-semibold">יתרת שעות לחודש זה</div>
+                            <div class="text-2xl font-extrabold text-indigo-900">${remaining} שעות</div>
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div>
+                        <div class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1.5">
+                            <span>נוצלו ${c.usedHours} שעות מתוך ${c.quotaHours} שעות בחוזה</span>
+                            <span>${pct}%</span>
+                        </div>
+                        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full ${pct >= 100 ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : 'bg-indigo-600'} rounded-full transition-all duration-500" style="width: ${Math.min(pct, 100)}%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Required Banners (Add-ons & Missing Files) -->
+                ${pendingAddons.map(a => `
+                <div class="bg-indigo-600 text-white rounded-2xl p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 fade-in">
+                    <div class="flex items-start gap-3">
+                        <div class="p-2.5 bg-white/20 rounded-xl shrink-0">
+                            <i data-lucide="file-signature" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-bold bg-white/20 px-2 py-0.5 rounded-full">הצעת תוספת לחוזה (Add-on) ממתינה לאישורך</span>
+                            <h3 class="text-lg font-bold mt-1">${a.title}</h3>
+                            <p class="text-xs text-indigo-100 mt-0.5">עלות חד-פעמית: <strong>₪${a.price.toLocaleString()}</strong> • תוספת של <strong>+${a.hours} שעות</strong> למכסה החודשית.</p>
+                        </div>
+                    </div>
+                    <button onclick="clientApproveAddon('${a.id}')"
+                        class="shrink-0 bg-white text-indigo-700 hover:bg-indigo-50 px-5 py-3 rounded-xl text-sm font-extrabold shadow-sm transition-all">
+                        אשר תוספת לחוזה ✓
+                    </button>
+                </div>
+                `).join('')}
+
+                ${waitingDeliverables.map(d => `
+                <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-start gap-3">
+                        <div class="p-2.5 bg-amber-200/70 text-amber-800 rounded-xl shrink-0">
+                            <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-extrabold text-amber-900">נדרשים חומרים ממך כדי להמשיך בתוצר: "${d.title}"</h3>
+                            <p class="text-xs text-amber-800 mt-0.5">${d.waitingReason}</p>
+                        </div>
+                    </div>
+                    <button onclick="clientUploadRequestedMaterial('${d.id}')"
+                        class="shrink-0 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all">
+                        העלה קובץ נדרש (הדמיה)
+                    </button>
+                </div>
+                `).join('')}
+
+                <!-- Portal Tabs -->
+                <div class="flex items-center gap-2 border-b border-slate-200">
+                    <button onclick="setClientPortalTab('deliverables')"
+                        class="px-4 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${appState.clientPortalTab === 'deliverables' ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">
+                        <i data-lucide="folder-check" class="w-4 h-4"></i>
+                        כספת תוצרים ואישורים (${c.deliverables.length})
+                    </button>
+                    <button onclick="setClientPortalTab('meetings')"
+                        class="px-4 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${appState.clientPortalTab === 'meetings' ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">
+                        <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+                        סיכומי פגישות ומשימות (${c.meetings.length})
+                    </button>
+                </div>
+
+                ${appState.clientPortalTab === 'deliverables' ? `
+                <div class="space-y-3">
+                    ${c.deliverables.map(d => {
+                        const meta = getDeliverableStatusMeta(d.status);
+                        return `
+                        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div class="space-y-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h4 class="font-bold text-slate-900">${d.title}</h4>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${meta.classes}">${meta.label}</span>
+                                </div>
+                                <div class="text-xs text-slate-500">תאריך יעד: ${d.deadline} ${d.fileName ? `• קובץ מצורף: <span class="text-indigo-600 font-medium">${d.fileName}</span>` : ''}</div>
+                                ${d.approvedAt ? `<div class="text-xs text-emerald-700 font-semibold">אושר על ידך בתאריך ${d.approvedAt}</div>` : ''}
+                            </div>
+                            <div>
+                                ${d.status === 'submitted' ? `
+                                <button onclick="clientApproveDeliverable('${d.id}')"
+                                    class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition-all">
+                                    <i data-lucide="check-check" class="w-4 h-4"></i>
+                                    קיבלתי ומאשר תוצר (Sign-off)
+                                </button>
+                                ` : d.status === 'approved' ? `
+                                <span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl">
+                                    <i data-lucide="shield-check" class="w-4 h-4"></i> חתום ומאושר
+                                </span>
+                                ` : `<span class="text-xs text-slate-400 font-medium">בתהליך עבודה</span>`}
+                            </div>
+                        </div>
+                        `;
+                    }).join('')}
+                </div>
+                ` : `
+                <div class="space-y-3">
+                    ${c.meetings.length === 0 ? `<div class="bg-white p-6 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">אין עדיין סיכומי פגישות.</div>` : ''}
+                    ${c.meetings.map(m => `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h4 class="font-bold text-slate-900">${m.title}</h4>
+                            <span class="text-xs text-slate-500">${m.date} • ${m.duration} שעות</span>
+                        </div>
+                        <p class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl">${m.summary}</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div class="border border-slate-200 rounded-xl p-3">
+                                <div class="font-bold text-indigo-700 mb-1">משימות היועצת:</div>
+                                ${m.consultantTasks.map(t => `<div class="text-slate-600">• ${t}</div>`).join('')}
+                            </div>
+                            <div class="border border-amber-200 bg-amber-50/40 rounded-xl p-3">
+                                <div class="font-bold text-amber-800 mb-1">משימות באחריותך:</div>
+                                ${m.clientTasks.map(t => `<div class="text-slate-700">• ${t}</div>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+                    `).join('')}
+                </div>
+                `}
+            </div>
+            `;
+        }
+
+        // --- VIEW 5: VISUAL PRODUCT SPEC & ROADMAP (PRD) ---
+        function renderSpecView() {
+            const complexityData = [
+                { label: 'חוזים, תוצרים ודד-ליינים', score: 4, phase: 'MVP', color: 'bg-emerald-500' },
+                { label: 'פורטל לקוח ו-Sign-off', score: 5, phase: 'MVP', color: 'bg-emerald-500' },
+                { label: 'סנכרון יומן וניתוח AI לחריגות', score: 6, phase: 'MVP', color: 'bg-indigo-500' },
+                { label: 'בוט ווטסאפ לתיעוד מהיר', score: 5, phase: 'שלב ב׳', color: 'bg-amber-500' },
+                { label: 'בוט פגישות אוטומטי ותמלול (Recall.ai)', score: 7, phase: 'שלב ב׳', color: 'bg-amber-500' },
+                { label: 'אינטגרציית VoIP (Voicenter / Twilio)', score: 8, phase: 'בונוס', color: 'bg-slate-400' },
+                { label: 'אפליקציית מובייל לשיחות (חסום ב-iOS)', score: 9, phase: 'בונוס', color: 'bg-slate-400' }
+            ];
+
+            return `
+            <div class="fade-in space-y-8">
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full">מסמך אפיון ויזואלי (PRD)</span>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-3">סיכום המוצר, התעדוף ומפת הדרכים</h1>
+                    <p class="text-sm text-slate-600 mt-2 max-w-3xl leading-relaxed">
+                        <strong>המהות:</strong> מערכת SaaS דו-צדדית שהופכת חוזה ייעוץ ממסמך PDF סטטי ללוח בקרה חי. היא פותרת ליועצות עסקיות את שלושת הכאבים הכי יקרים שלהן: <strong>זליגת זמן (Scope Creep)</strong>, <strong>קושי רגשי להציב גבולות</strong>, ו<strong>הוכחת ערך מול הלקוח</strong>.
+                    </p>
+                </div>
+
+                <!-- 4 Layers Priority Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <!-- Layer 1: Base -->
+                    <div class="bg-white rounded-2xl border-t-4 border-t-slate-700 border border-slate-200 p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="font-extrabold text-lg text-slate-900">1. הבסיס (חובה ל-MVP)</h2>
+                            <span class="text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">תשתית</span>
+                        </div>
+                        <ul class="text-sm text-slate-600 space-y-2">
+                            <li class="flex items-start gap-2"><i data-lucide="check" class="w-4 h-4 text-slate-700 mt-0.5 shrink-0"></i> <span><strong>חוזה חי (AI Parser):</strong> העלאת PDF ופירוק לשעות, תוצרים וגבולות גזרה.</span></li>
+                            <li class="flex items-start gap-2"><i data-lucide="check" class="w-4 h-4 text-slate-700 mt-0.5 shrink-0"></i> <span><strong>כספת תוצרים ודד-ליינים:</strong> כולל סטטוס "ממתין ללקוח" שעוצר את שעון הדד-ליין.</span></li>
+                            <li class="flex items-start gap-2"><i data-lucide="check" class="w-4 h-4 text-slate-700 mt-0.5 shrink-0"></i> <span><strong>תיעוד זמן ללא חיכוך:</strong> סנכרון Google Calendar + כפתור הוספה מהירה.</span></li>
+                            <li class="flex items-start gap-2"><i data-lucide="check" class="w-4 h-4 text-slate-700 mt-0.5 shrink-0"></i> <span><strong>פורטל לקוח (Magic Link):</strong> צפייה ביתרת שעות ואישור קבלת תוצר (Sign-off).</span></li>
+                        </ul>
+                    </div>
+
+                    <!-- Layer 2: Unfair Advantage -->
+                    <div class="bg-indigo-50/50 rounded-2xl border-t-4 border-t-indigo-600 border border-indigo-200 p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="font-extrabold text-lg text-indigo-950">2. היתרון הגדול (למה משלמים?)</h2>
+                            <span class="text-xs font-bold bg-indigo-600 text-white px-2.5 py-1 rounded-full">ליבת ה-MVP</span>
+                        </div>
+                        <ul class="text-sm text-indigo-950/90 space-y-2">
+                            <li class="flex items-start gap-2"><i data-lucide="sparkles" class="w-4 h-4 text-indigo-600 mt-0.5 shrink-0"></i> <span><strong>מנוע זיהוי חריגות (Scope Creep):</strong> התראה ב-80%/100% שעות + זיהוי בקשות חורגות מתמלולי פגישות.</span></li>
+                            <li class="flex items-start gap-2"><i data-lucide="sparkles" class="w-4 h-4 text-indigo-600 mt-0.5 shrink-0"></i> <span><strong>מדד "השכר השעתי האמיתי":</strong> חישוב רווחיות אמיתית ללקוח (פרטי ליועצת).</span></li>
+                            <li class="flex items-start gap-2"><i data-lucide="sparkles" class="w-4 h-4 text-indigo-600 mt-0.5 shrink-0"></i> <span><strong>מחולל גבולות + המרה ל-Upsell:</strong> טיוטת ווטסאפ מנומסת + שליחת נספח תוספת לאישור בפורטל הלקוח.</span></li>
+                        </ul>
+                    </div>
+
+                    <!-- Layer 3: Phase 2 -->
+                    <div class="bg-white rounded-2xl border-t-4 border-t-amber-500 border border-slate-200 p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="font-extrabold text-lg text-slate-900">3. שלב ב׳ (מעלה מחיר ושומר לקוחות)</h2>
+                            <span class="text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">צמיחה</span>
+                        </div>
+                        <ul class="text-sm text-slate-600 space-y-2">
+                            <li class="flex items-start gap-2"><i data-lucide="zap" class="w-4 h-4 text-amber-500 mt-0.5 shrink-0"></i> <span><strong>בוט פגישות אוטומטי ותמלול:</strong> חיבור ל-Recall.ai + Whisper / Ivrit.ai להצטרפות אוטומטית לזום ומיט.</span></li>
+                            <li class="flex items-start gap-2"><i data-lucide="zap" class="w-4 h-4 text-amber-500 mt-0.5 shrink-0"></i> <span><strong>בוט ווטסאפ לתיעוד "רק שאלה קטנה":</strong> הקלטה של 5 שניות שנכנסת לתיק הלקוח.</span></li>
+                            <li class="flex items-start gap-2"><i data-lucide="zap" class="w-4 h-4 text-amber-500 mt-0.5 shrink-0"></i> <span><strong>דוח ערך (ROI) ב-PDF לחידוש חוזה</strong> + איתור הבטחות בעל פה ויומן החלטות.</span></li>
+                        </ul>
+                    </div>
+
+                    <!-- Layer 4: Bonus / Defer -->
+                    <div class="bg-slate-50 rounded-2xl border-t-4 border-t-slate-400 border border-slate-200 p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="font-extrabold text-lg text-slate-700">4. בונוס (לדחות לשלב מתקדם)</h2>
+                            <span class="text-xs font-bold bg-slate-200 text-slate-600 px-2.5 py-1 rounded-full">לא ל-MVP</span>
+                        </div>
+                        <ul class="text-sm text-slate-500 space-y-2">
+                            <li class="flex items-start gap-2"><i data-lucide="clock" class="w-4 h-4 text-slate-400 mt-0.5 shrink-0"></i> <span><strong>אינטגרציית VoIP (Voicenter / Twilio):</strong> דורש מהיועצת מספר וירטואלי ועלות חודשית.</span></li>
+                            <li class="flex items-start gap-2"><i data-lucide="clock" class="w-4 h-4 text-slate-400 mt-0.5 shrink-0"></i> <span><strong>אפליקציית מובייל לשיחות:</strong> חסום באייפון (iOS) ומורכב לאישור בגוגל פליי.</span></li>
+                            <li class="flex items-start gap-2"><i data-lucide="clock" class="w-4 h-4 text-slate-400 mt-0.5 shrink-0"></i> <span><strong>תוסף כרום למעקב עבודה ברקע</strong> וניתוח סנטימנט ("לקוח מתקרר").</span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Visual Complexity Chart -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <h2 class="text-lg font-extrabold text-slate-900 mb-1">מורכבות פיתוח לפי מודול (1–10)</h2>
+                    <p class="text-xs text-slate-500 mb-5">כך נדע לבנות MVP רזה ומהיר בלי להיתקע על אינטגרציות כבדות בהתחלה.</p>
+                    <div class="space-y-3.5">
+                        ${complexityData.map(item => `
+                        <div>
+                            <div class="flex items-center justify-between text-xs mb-1">
+                                <span class="font-bold text-slate-800">${item.label}</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${item.phase}</span>
+                                    <span class="font-extrabold text-slate-900 w-10 text-left">${item.score}/10</span>
+                                </div>
+                            </div>
+                            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full ${item.color} rounded-full" style="width: ${item.score * 10}%"></div>
+                            </div>
+                        </div>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+
+        // Initial Render on Page Load
+        window.onload = function() {
+            renderApp();
+        };
+    </script>
+</body>
+</html>
