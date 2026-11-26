@@ -9,7 +9,7 @@ import { useParams } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
-import { ArrowRight, FileText, LoaderCircle, Mic, Phone, Sparkles, TriangleAlert, Users, Video } from "lucide-react";
+import { ArrowRight, CircleCheck, FileText, Gauge, LoaderCircle, Mic, Phone, Sparkles, TriangleAlert, Users, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +18,7 @@ import { StageStatusBadge } from "@/components/stages/StageStatusBadge";
 import { VideoCall } from "@/components/video/VideoCall";
 import { provider } from "@/data/mockData";
 import { formatDateHe, formatDuration } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { extractTasks, transcribeRecording, type ResultSource } from "@/lib/recording/meetingApi";
 import { parseDueDateHe } from "@/lib/recording/parseDueDateHe";
 import type { TranscriptLine } from "@/lib/recording/types";
@@ -233,8 +234,18 @@ function MeetingRoom({
         חזרה לתיק הלקוח
       </Link>
 
-      <header className="space-y-2">
-        <h1 className="text-2xl font-bold text-slate-900">{planned.title}</h1>
+      <header className="flex items-start gap-4">
+        <span
+          className={cn(
+            "hidden size-14 shrink-0 place-items-center rounded-2xl shadow-md transition-colors duration-500 sm:grid",
+            recording ? "bg-rose-600 text-white shadow-rose-200" : "bg-indigo-600 text-white shadow-indigo-200",
+          )}
+          aria-hidden
+        >
+          <ModeIcon className="size-7" />
+        </span>
+        <div className="min-w-0 space-y-2">
+        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{planned.title}</h1>
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <span className="font-medium text-slate-700">{client.name}</span>
           <span aria-hidden>·</span>
@@ -248,6 +259,7 @@ function MeetingRoom({
             <ModeIcon aria-hidden />
             {MODE_LABEL[planned.mode]}
           </Badge>
+        </div>
         </div>
       </header>
 
@@ -265,9 +277,12 @@ function MeetingRoom({
               </CardHeader>
             </Card>
           ) : session ? (
-            <Card>
+            <Card className="border-emerald-200 bg-gradient-to-b from-emerald-50/70 to-white animate-in fade-in duration-500">
               <CardHeader>
-                <CardTitle>ההקלטה נשמרה</CardTitle>
+                <CardTitle className="flex items-center gap-2">
+                  <CircleCheck className="size-5 text-emerald-600" aria-hidden />
+                  ההקלטה נשמרה
+                </CardTitle>
                 <CardDescription>
                   משך ההקלטה{" "}
                   <bdi dir="ltr" className="tabular-nums">
@@ -279,9 +294,12 @@ function MeetingRoom({
               </CardHeader>
             </Card>
           ) : (
-            <Card>
+            <Card className={cn("transition-shadow duration-500", recording && "shadow-lg shadow-rose-100 ring-2 ring-rose-200")}>
               <CardHeader>
-                <CardTitle>הקלטת הפגישה</CardTitle>
+                <CardTitle className="flex items-center gap-2">
+                  <Mic className={cn("size-5", recording ? "text-rose-600" : "text-primary")} aria-hidden />
+                  הקלטת הפגישה
+                </CardTitle>
                 <CardDescription>
                   {planned.mode === "video"
                     ? "ההקלטה מתחילה אוטומטית כשהלקוח מצטרף לשיחה. משך ההקלטה נספר בשימוש."
@@ -427,7 +445,11 @@ function MeetingRoom({
 
           <Card>
             <CardHeader>
-              <CardTitle>ניצול החבילה</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <Gauge className="size-5 text-primary" aria-hidden />
+                ניצול החבילה
+              </CardTitle>
+              <CardDescription>מתעדכן ברגע שההקלטה נעצרת</CardDescription>
             </CardHeader>
             <CardContent>
               <QuotaMeters contractId={contract.id} audience="provider" compact />
@@ -441,9 +463,16 @@ function MeetingRoom({
 
 function PendingLine({ text }: { text: string }) {
   return (
-    <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground" role="status">
-      <LoaderCircle className="size-4 animate-spin" aria-hidden />
-      {text}
-    </p>
+    <div className="space-y-4 py-2" role="status">
+      <p className="flex items-center gap-2 text-sm font-medium text-primary">
+        <LoaderCircle className="size-4 animate-spin" aria-hidden />
+        {text}
+      </p>
+      <div className="space-y-2.5" aria-hidden>
+        <div className="h-3 w-4/5 animate-pulse rounded-full bg-indigo-100" />
+        <div className="ms-auto h-3 w-3/5 animate-pulse rounded-full bg-slate-100 [animation-delay:150ms]" />
+        <div className="h-3 w-2/3 animate-pulse rounded-full bg-indigo-100 [animation-delay:300ms]" />
+      </div>
+    </div>
   );
 }

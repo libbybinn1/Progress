@@ -3,7 +3,7 @@
 // src/components/portal/PortalStages.tsx — the heart of the client portal:
 // stage → planned meetings → (recorded meeting) → the client's tasks for that meeting.
 
-import { Check, Phone, UserRound, Video } from "lucide-react";
+import { Check, Hand, Phone, UserRound, Video } from "lucide-react";
 import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { StageStatusBadge } from "@/components/stages/StageStatusBadge";
@@ -66,8 +66,12 @@ function TaskItem({ task, isNew }: { task: Task; isNew: boolean }) {
   return (
     <li
       className={cn(
-        "rounded-lg border px-2.5 py-2 transition-colors",
-        blockingOpen ? "border-warning-border bg-warning/60" : "border-slate-200 bg-white",
+        "rounded-xl border px-3 py-2.5 transition-[background-color,border-color,box-shadow] duration-500",
+        blockingOpen
+          ? "border-amber-300 bg-amber-50 shadow-sm shadow-amber-100 hover:bg-amber-100/70"
+          : done
+            ? "border-slate-200 bg-slate-50/70"
+            : "border-slate-200 bg-white hover:border-indigo-200 hover:bg-indigo-50/30",
         isNew && "animate-in fade-in slide-in-from-top-2 duration-700 ring-2 ring-indigo-300 ring-offset-1",
       )}
     >
@@ -80,8 +84,12 @@ function TaskItem({ task, isNew }: { task: Task; isNew: boolean }) {
       >
         <span
           className={cn(
-            "mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-2 transition-colors",
-            done ? "border-emerald-600 bg-emerald-600" : blockingOpen ? "border-amber-500 bg-white" : "border-slate-300 bg-white",
+            "mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-2 transition-colors duration-300",
+            done
+              ? "border-emerald-600 bg-emerald-600"
+              : blockingOpen
+                ? "border-amber-500 bg-white ring-4 ring-amber-200/60"
+                : "border-slate-300 bg-white",
           )}
         >
           {done && <Check className="size-3.5 text-white" strokeWidth={3} />}
@@ -94,8 +102,8 @@ function TaskItem({ task, isNew }: { task: Task; isNew: boolean }) {
             {task.isBlocking && (
               <span
                 className={cn(
-                  "rounded-full border px-1.5 py-px font-bold",
-                  done ? "border-slate-200 bg-slate-50 text-slate-500" : "border-warning-border bg-warning text-warning-foreground",
+                  "rounded-full border px-2 py-px font-bold",
+                  done ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-300 bg-amber-100 text-amber-800",
                 )}
               >
                 {done ? "שחרר את השלב" : "⏸️ חוסם את השלב"}
@@ -154,12 +162,17 @@ function MeetingRow({
   const Icon = MODE_ICON[mode];
   const held = done || !!meeting;
   return (
-    <li className={cn("rounded-xl border p-3", held ? "border-slate-200 bg-slate-50/60" : "border-dashed border-slate-200")}>
+    <li
+      className={cn(
+        "rounded-xl border p-3 sm:p-3.5",
+        held ? "border-slate-200 bg-slate-50/70" : "border-dashed border-slate-200 bg-white/60",
+      )}
+    >
       <div className="flex items-start gap-2.5">
         <span
           className={cn(
-            "grid size-8 shrink-0 place-items-center rounded-lg",
-            held ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-400",
+            "grid size-9 shrink-0 place-items-center rounded-xl",
+            held ? "bg-indigo-600 text-white shadow-sm shadow-indigo-200" : "bg-slate-100 text-slate-400",
           )}
         >
           <Icon className="size-4" />
@@ -170,7 +183,7 @@ function MeetingRow({
             <span
               className={cn(
                 "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
-                held ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500",
+                held ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : "bg-slate-100 text-slate-500",
               )}
             >
               {held ? "התקיימה" : "מתוכננת"}
@@ -190,7 +203,7 @@ function MeetingRow({
         </div>
       </div>
       {meeting && (
-        <div className="mt-3 border-s-2 border-indigo-100 ps-3">
+        <div className="mt-3 ms-4 border-s-2 border-indigo-100 ps-3 sm:ms-[1.125rem]">
           <MeetingTasks meetingId={meeting.id} newIds={newIds} />
         </div>
       )}
@@ -222,40 +235,65 @@ function StageCard({ stage, newIds }: { stage: Stage; newIds: ReadonlySet<string
     <section
       aria-labelledby={`stage-${stage.id}`}
       className={cn(
-        "rounded-xl border bg-white p-4 shadow-xs transition-colors duration-500",
+        "rounded-2xl border bg-white p-4 shadow-sm transition-[border-color,box-shadow,background-color] duration-500 sm:p-5",
         blocked
-          ? "border-2 border-amber-300 bg-amber-50/40"
+          ? "border-2 border-amber-400 bg-amber-50/50 shadow-lg shadow-amber-100 ring-4 ring-amber-100"
           : stage.status === "active"
-            ? "border-indigo-200"
+            ? "border-indigo-200 ring-1 ring-indigo-100"
             : "border-slate-200",
-        stage.status === "upcoming" && "bg-slate-50/50",
+        stage.status === "upcoming" && "bg-slate-50/50 shadow-none",
       )}
     >
-      <header className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-[11px] font-bold text-slate-400">שלב {stage.order}</div>
-          <h3 id={`stage-${stage.id}`} className="text-base font-bold text-slate-900">
-            {stage.title}
-          </h3>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className={cn(
+              "grid size-10 shrink-0 place-items-center rounded-full text-sm font-extrabold tabular-nums transition-colors duration-500",
+              blocked
+                ? "bg-amber-500 text-white shadow-md shadow-amber-200"
+                : stage.status === "completed"
+                  ? "bg-emerald-500 text-white"
+                  : stage.status === "active"
+                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-200"
+                    : "bg-slate-200 text-slate-500",
+            )}
+            aria-hidden
+          >
+            {stage.status === "completed" ? <Check className="size-5" strokeWidth={3} /> : stage.order}
+          </span>
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold text-slate-400">שלב {stage.order}</div>
+            <h3 id={`stage-${stage.id}`} className="text-base font-bold text-slate-900 sm:text-lg">
+              {stage.title}
+            </h3>
+          </div>
         </div>
         <StageStatusBadge status={stage.status} audience="client" />
       </header>
 
       {blocked && (
-        <div role="status" className="mt-3 rounded-lg border border-warning-border bg-warning px-3 py-2 text-sm text-warning-foreground">
-          <div className="font-bold">השלב ממתין להשלמת המשימה שלך</div>
+        <div
+          role="status"
+          className="mt-4 flex items-start gap-3 rounded-xl bg-amber-500 px-4 py-3 text-sm text-white shadow-md shadow-amber-200 animate-in fade-in slide-in-from-top-1 duration-500"
+        >
+          <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-white/20" aria-hidden>
+            <Hand className="size-4" />
+          </span>
+          <div className="min-w-0">
+          <div className="text-base font-bold">השלב ממתין להשלמת המשימה שלך</div>
           {blockingTitles.length > 0 && (
-            <div className="mt-0.5 text-xs">
+            <div className="mt-0.5 text-xs leading-relaxed text-amber-50">
               {blockingTitles.length === 1
                 ? `סמנו את "${blockingTitles[0].title}" כבוצעה כדי לשחרר את השלב.`
                 : `יש ${blockingTitles.length} משימות חוסמות — סמנו אותן כבוצעו כדי לשחרר את השלב.`}
             </div>
           )}
+          </div>
         </div>
       )}
 
       {planned.length + extraMeetings.length > 0 ? (
-        <ul className="mt-3 space-y-2">
+        <ul className="mt-4 space-y-2.5">
           {planned.map((pm) => (
             <MeetingRow key={pm.id} title={pm.title} mode={pm.mode} done={pm.done} meeting={latestFor(pm)} newIds={newIds} />
           ))}
@@ -281,7 +319,7 @@ export function PortalStages({ contractId, newIds }: { contractId: string; newId
   const stages = useAppStore(useShallow((s) => selectStagesForContract(s, contractId)));
   if (stages.length === 0) return <p className="text-sm text-muted-foreground">עדיין לא הוגדרו שלבים.</p>;
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {stages.map((st) => (
         <StageCard key={st.id} stage={st} newIds={newIds} />
       ))}

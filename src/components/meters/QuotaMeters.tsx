@@ -5,6 +5,7 @@
 // (safe for audience="client").
 
 import { useMemo } from "react";
+import { Clock, UserRound, Video } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/useAppStore";
 import { selectQuotaSummary, type QuotaSummary } from "@/store/selectors";
@@ -34,14 +35,6 @@ const BAR: Record<Level, string> = {
   unset: "bg-slate-300",
 };
 
-const PCT_TEXT: Record<Level, string> = {
-  ok: "text-indigo-700",
-  warn: "text-amber-700",
-  high: "text-rose-700",
-  maxed: "text-rose-700",
-  unset: "text-slate-500",
-};
-
 /** Hours with one decimal, meetings as integers (fractional only if ever needed). */
 function fmt(n: number, unit: QuotaSummary["unit"]): string {
   if (unit === "hour") return n.toFixed(1);
@@ -52,6 +45,24 @@ function unitLabel(unit: QuotaSummary["unit"]): string {
   return unit === "hour" ? "שעות" : "פגישות";
 }
 
+const ICON: Record<QuotaSummary["key"], typeof Clock> = { in_person: UserRound, video: Video, consult_hours: Clock };
+
+const ICON_TILE: Record<Level, string> = {
+  ok: "bg-indigo-50 text-indigo-600",
+  warn: "bg-amber-50 text-amber-600",
+  high: "bg-rose-50 text-rose-600",
+  maxed: "bg-rose-100 text-rose-700",
+  unset: "bg-slate-100 text-slate-400",
+};
+
+const PCT_PILL: Record<Level, string> = {
+  ok: "bg-indigo-50 text-indigo-700",
+  warn: "bg-amber-50 text-amber-700",
+  high: "bg-rose-50 text-rose-700",
+  maxed: "bg-rose-100 text-rose-700",
+  unset: "bg-slate-100 text-slate-500",
+};
+
 function Meter({ q, audience, compact }: { q: QuotaSummary; audience: QuotaMetersProps["audience"]; compact: boolean }) {
   // DECISION: a total of 0 with usage counts as 100%; 0/0 as 0%.
   const percent = q.total === null ? null : q.total > 0 ? (q.percent ?? 0) : q.used > 0 ? 100 : 0;
@@ -59,40 +70,73 @@ function Meter({ q, audience, compact }: { q: QuotaSummary; audience: QuotaMeter
   const width = percent === null ? 0 : Math.min(100, Math.max(0, percent));
   const unit = unitLabel(q.unit);
   const over = q.remaining !== null && q.remaining < 0 ? -q.remaining : 0;
+  const Icon = ICON[q.key] ?? Clock;
 
   return (
     <div
       className={cn(
-        "rounded-xl border bg-white",
-        compact ? "p-2.5" : "p-4",
-        level === "maxed" ? "border-rose-200 bg-rose-50/40" : level === "unset" ? "border-dashed border-slate-300" : "border-slate-200",
+        "relative overflow-hidden border bg-white transition-colors duration-500",
+        compact ? "rounded-xl p-3.5" : "rounded-2xl p-4 shadow-sm sm:p-5",
+        level === "maxed"
+          ? "border-rose-300 bg-rose-50/60"
+          : level === "high"
+            ? "border-rose-200"
+            : level === "warn"
+              ? "border-amber-200"
+              : level === "unset"
+                ? "border-dashed border-slate-300"
+                : "border-slate-200",
       )}
     >
-      <div className="flex items-baseline justify-between gap-2">
-        <span className={cn("font-semibold text-slate-800", compact ? "text-xs" : "text-sm")}>{q.labelHe}</span>
+      <div className="flex items-center justify-between gap-2">
+        <span className={cn("flex min-w-0 items-center gap-2", !compact && "contents")}>
+          <span
+            className={cn(
+              "grid shrink-0 place-items-center",
+              compact ? "size-6 rounded-lg" : "size-9 rounded-xl",
+              ICON_TILE[level],
+            )}
+            aria-hidden
+          >
+            <Icon className={compact ? "size-3.5" : "size-4.5"} />
+          </span>
+          {compact && <span className="truncate text-xs font-semibold text-slate-700">{q.labelHe}</span>}
+        </span>
         {level === "maxed" ? (
-          <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">מוצה</span>
+          <span className="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white">מוצה</span>
         ) : percent !== null ? (
-          <span className={cn("shrink-0 text-xs font-bold tabular-nums", PCT_TEXT[level])}>{Math.floor(percent)}%</span>
+          <span
+            className={cn(
+              "shrink-0 rounded-full font-bold tabular-nums",
+              compact ? "px-1.5 py-px text-[11px]" : "px-2.5 py-0.5 text-xs",
+              PCT_PILL[level],
+            )}
+          >
+            {Math.floor(percent)}%
+          </span>
         ) : null}
       </div>
+      {/* Full-size meters: the label gets its own line so it never truncates in a ~640px half-screen. */}
+      {!compact && <div className="mt-3 text-sm font-semibold text-slate-700">{q.labelHe}</div>}
 
       {q.total === null ? (
-        <div className={cn("text-slate-500", compact ? "mt-1 text-xs" : "mt-2 text-sm")}>
+        <div className={cn("text-slate-500", compact ? "mt-2 text-xs" : "mt-1 text-sm")}>
           לא הוגדר
           {/* DECISION: the "fill it in" nudge is for the provider only. */}
           {audience === "provider" && !compact && <span className="ms-1 text-amber-700">· יש להשלים בחוזה</span>}
         </div>
       ) : (
         <>
-          <div className={cn("flex items-baseline gap-1 text-slate-900", compact ? "mt-1" : "mt-2")}>
-            <span className={cn("font-extrabold tabular-nums", compact ? "text-base" : "text-2xl")}>{fmt(q.used, q.unit)}</span>
+          <div className={cn("flex flex-wrap items-baseline gap-x-1.5 text-slate-900", compact ? "mt-2" : "mt-1.5")}>
+            <span className={cn("font-extrabold leading-none tracking-tight tabular-nums", compact ? "text-2xl" : "text-4xl")}>
+              {fmt(q.used, q.unit)}
+            </span>
             <span className={cn("text-slate-500 tabular-nums", compact ? "text-xs" : "text-sm")}>
               / {fmt(q.total, q.unit)} {unit}
             </span>
           </div>
           <div
-            className={cn("w-full overflow-hidden rounded-full bg-slate-100", compact ? "mt-1.5 h-1.5" : "mt-3 h-2.5")}
+            className={cn("w-full overflow-hidden rounded-full bg-slate-100", compact ? "mt-2.5 h-2" : "mt-4 h-3")}
             role="progressbar"
             aria-label={q.labelHe}
             aria-valuemin={0}
@@ -105,7 +149,7 @@ function Meter({ q, audience, compact }: { q: QuotaSummary; audience: QuotaMeter
               style={{ width: `${width}%` }}
             />
           </div>
-          <div className={cn("text-slate-600", compact ? "mt-1 text-[11px]" : "mt-2 text-xs")}>
+          <div className={cn("text-slate-600", compact ? "mt-2 text-[11px]" : "mt-3 text-xs")}>
             {over > 0 ? (
               <span className="font-semibold text-rose-700">
                 חריגה של {fmt(over, q.unit)} {unit}
@@ -136,7 +180,7 @@ export function QuotaMeters({ contractId, audience, compact = false }: QuotaMete
     // DECISION: container queries, not viewport breakpoints — the portal runs in a ~640px half-screen
     // and the compact variant sits inside narrow dashboard cards.
     <div className="@container">
-      <div className={cn("grid grid-cols-1", compact ? "gap-2 @sm:grid-cols-3" : "gap-3 @md:grid-cols-3")}>
+      <div className={cn("grid grid-cols-1", compact ? "gap-2 @sm:grid-cols-3" : "gap-3 @lg:grid-cols-3 sm:gap-4")}>
         {summary.map((q) => (
           <Meter key={q.key} q={q} audience={audience} compact={compact} />
         ))}

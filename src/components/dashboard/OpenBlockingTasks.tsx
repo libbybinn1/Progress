@@ -2,11 +2,12 @@
 // src/components/dashboard/OpenBlockingTasks.tsx — open blocking client tasks across all contracts.
 
 import Link from "next/link";
-import { CircleCheck, TriangleAlert } from "lucide-react";
+import { CircleCheck, Pause, TriangleAlert } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "@/store/useAppStore";
 import { selectClient, selectContract, selectOpenBlockingTasks } from "@/store/selectors";
 import { formatDateHe } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { Task } from "@/types";
 
 function BlockingTaskRow({ task }: { task: Task }) {
@@ -25,18 +26,23 @@ function BlockingTaskRow({ task }: { task: Task }) {
     : "ללא פגישה משויכת";
 
   return (
-    <li className="flex flex-col gap-1 px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-      <div className="min-w-0">
-        <div className="font-semibold text-slate-900">{task.title}</div>
-        <div className="text-xs text-slate-500">
+    <li className="flex flex-col gap-2 px-5 py-4 animate-in fade-in duration-500 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-700" aria-hidden>
+          <Pause className="size-3.5 fill-current" strokeWidth={0} />
+        </span>
+        <div className="min-w-0">
+        <div className="font-semibold leading-snug text-slate-900">{task.title}</div>
+        <div className="mt-1 text-xs leading-relaxed text-slate-500">
           {stage ? `שלב: ${stage.title}` : "שלב לא ידוע"} · {meetingLabel}
           {task.dueDate && ` · יעד: ${formatDateHe(task.dueDate)}`}
+        </div>
         </div>
       </div>
       {client && (
         <Link
           href={`/provider/clients/${client.id}`}
-          className="shrink-0 text-sm font-semibold text-primary hover:text-indigo-800"
+          className="shrink-0 self-start rounded-lg bg-white px-2.5 py-1 text-sm font-semibold text-primary shadow-xs ring-1 ring-slate-200 transition-colors hover:text-indigo-800 sm:self-auto"
         >
           {client.name}
         </Link>
@@ -51,24 +57,46 @@ export function OpenBlockingTasks() {
   return (
     <section
       aria-labelledby="blockers-heading"
-      className="overflow-hidden rounded-xl border border-slate-200 bg-card shadow-sm"
+      className={cn(
+        "self-start overflow-hidden rounded-2xl border bg-card shadow-sm transition-colors duration-500",
+        tasks.length > 0 ? "border-amber-300 ring-4 ring-amber-100/70" : "border-slate-200",
+      )}
     >
-      <div className="flex items-center gap-2 border-b border-slate-100 p-5">
-        <TriangleAlert className="size-5 text-warning-foreground" aria-hidden />
-        <div>
+      <div
+        className={cn(
+          "flex items-center gap-3 border-b p-5",
+          tasks.length > 0 ? "border-amber-200 bg-amber-50" : "border-slate-100",
+        )}
+      >
+        <span
+          className={cn(
+            "grid size-10 shrink-0 place-items-center rounded-xl",
+            tasks.length > 0 ? "bg-amber-500 text-white shadow-md shadow-amber-200" : "bg-slate-50 text-slate-400 ring-1 ring-slate-100",
+          )}
+        >
+          <TriangleAlert className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
           <h2 id="blockers-heading" className="text-lg font-bold text-slate-900">
             משימות חוסמות פתוחות
           </h2>
           <p className="text-xs text-slate-500">משימות של לקוחות שמעכבות את התקדמות השלב</p>
         </div>
+        {tasks.length > 0 && (
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-amber-500 text-sm font-extrabold text-white tabular-nums">
+            {tasks.length}
+          </span>
+        )}
       </div>
       {tasks.length === 0 ? (
-        <div className="flex items-center gap-2 p-5 text-sm text-emerald-700">
-          <CircleCheck className="size-4" aria-hidden />
-          אין משימות חוסמות פתוחות — כל השלבים מתקדמים כמתוכנן.
+        <div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
+          <span className="grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-600 ring-8 ring-emerald-50/50">
+            <CircleCheck className="size-7" aria-hidden />
+          </span>
+          <p className="max-w-60 text-sm font-medium text-emerald-700">אין משימות חוסמות פתוחות — כל השלבים מתקדמים כמתוכנן.</p>
         </div>
       ) : (
-        <ul className="divide-y divide-slate-100 bg-warning/20">
+        <ul className="divide-y divide-amber-100 bg-amber-50/30">
           {tasks.map((t) => (
             <BlockingTaskRow key={t.id} task={t} />
           ))}

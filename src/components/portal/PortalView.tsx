@@ -5,6 +5,7 @@
 // NEVER shows price, hourly rate or per-hour price breakdown.
 
 import type { ReactNode } from "react";
+import { ArrowLeftRight, Gauge, ListChecks, Pause, Sparkles } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { QuotaMeters } from "@/components/meters/QuotaMeters";
 import { SwapApprovals } from "@/components/swap/SwapApprovals";
@@ -16,11 +17,18 @@ import { useNewTaskIds, useStoreHydrated } from "./hooks";
 import { PortalStages } from "./PortalStages";
 import { PortalVideoCard } from "./PortalVideoCard";
 
-function SectionTitle({ children, hint }: { children: ReactNode; hint?: string }) {
+function SectionTitle({ children, hint, icon }: { children: ReactNode; hint?: string; icon?: ReactNode }) {
   return (
-    <div className="mb-3">
-      <h2 className="text-lg font-bold text-slate-900">{children}</h2>
-      {hint && <p className="text-xs text-slate-500">{hint}</p>}
+    <div className="mb-3 flex items-start gap-2.5">
+      {icon && (
+        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600" aria-hidden>
+          {icon}
+        </span>
+      )}
+      <div className="min-w-0">
+        <h2 className="text-lg font-bold text-slate-900">{children}</h2>
+        {hint && <p className="text-xs leading-relaxed text-slate-500">{hint}</p>}
+      </div>
     </div>
   );
 }
@@ -57,22 +65,32 @@ export function PortalView({ token }: { token: string }) {
   if (!client) return hydrated ? <NotFound /> : <Loading />;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-8">
       {/* Greeting */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-        <span className="text-xs font-bold text-indigo-600">פורטל ליווי עסקי אישי</span>
-        <h1 className="mt-0.5 text-2xl font-extrabold text-slate-900">
+      <section className="relative overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-bl from-indigo-50 via-white to-white p-5 shadow-sm sm:p-7">
+        <div
+          className="pointer-events-none absolute -end-16 -top-16 size-48 rounded-full bg-indigo-100/60 blur-2xl"
+          aria-hidden
+        />
+        <span className="relative inline-flex items-center gap-1.5 rounded-full bg-indigo-600/10 px-2.5 py-1 text-xs font-bold text-indigo-700">
+          <Sparkles className="size-3.5" aria-hidden />
+          פורטל ליווי עסקי אישי
+        </span>
+        <h1 className="relative mt-3 text-2xl font-extrabold leading-tight text-slate-900 sm:text-3xl">
           שלום {client.contactName}, {client.name} 👋
         </h1>
-        <p className="mt-1 text-xs text-slate-500">ליווי עסקי מאת {provider.name} · שקיפות מלאה על פגישות, שעות ומשימות</p>
+        <p className="relative mt-1.5 text-sm text-slate-500">ליווי עסקי מאת {provider.name} · שקיפות מלאה על פגישות, שעות ומשימות</p>
 
         {blockers.length > 0 && (
           <div
             role="status"
-            className="mt-4 flex items-start gap-2 rounded-lg border border-warning-border bg-warning px-3 py-2 text-sm text-warning-foreground"
+            className="relative mt-5 flex items-center gap-3 rounded-xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-sm shadow-amber-100 animate-in fade-in slide-in-from-top-1 duration-500"
           >
-            <span aria-hidden>⏸️</span>
-            <span>
+            <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-amber-500 text-white" aria-hidden>
+              <span className="absolute inset-0 animate-ping rounded-full bg-amber-400 opacity-40" />
+              <Pause className="relative size-4 fill-current" strokeWidth={0} />
+            </span>
+            <span className="leading-relaxed">
               <strong>{blockers.length === 1 ? "משימה אחת ממתינה לך" : `${blockers.length} משימות ממתינות לך`}</strong>{" "}
               — השלב לא יתקדם עד שתסומן כבוצעה.
             </span>
@@ -88,13 +106,20 @@ export function PortalView({ token }: { token: string }) {
         <>
           {/* Balance — meters only; no price, no hourly rate. */}
           <section>
-            <SectionTitle hint="מתעדכן אוטומטית אחרי כל פגישה">היתרה שלי</SectionTitle>
-            <QuotaMeters contractId={contract.id} audience="client" />
+            <SectionTitle hint="מתעדכן אוטומטית אחרי כל פגישה" icon={<Gauge className="size-4" />}>
+              היתרה שלי
+            </SectionTitle>
+            <div className="rounded-3xl bg-gradient-to-b from-indigo-50/80 to-slate-50 p-2 ring-1 ring-indigo-100 sm:p-3">
+              <QuotaMeters contractId={contract.id} audience="client" />
+            </div>
           </section>
 
           {/* Stages → meetings → tasks */}
           <section>
-            <SectionTitle hint="לכל פגישה — המשימות שסוכמו בה. משימה חוסמת עוצרת את השלב עד שתסומן.">
+            <SectionTitle
+              hint="לכל פגישה — המשימות שסוכמו בה. משימה חוסמת עוצרת את השלב עד שתסומן."
+              icon={<ListChecks className="size-4" />}
+            >
               שלבי הליווי
             </SectionTitle>
             <PortalStages contractId={contract.id} newIds={newIds} />
@@ -103,7 +128,10 @@ export function PortalView({ token }: { token: string }) {
           {/* Swaps */}
           {/* Swap components render their own cards — no wrapper card here. */}
           <section>
-            <SectionTitle hint="למשל: פגישת וידאו במקום פגישה פרונטלית. ההחלפה נכנסת לתוקף אחרי אישור שני הצדדים.">
+            <SectionTitle
+              hint="למשל: פגישת וידאו במקום פגישה פרונטלית. ההחלפה נכנסת לתוקף אחרי אישור שני הצדדים."
+              icon={<ArrowLeftRight className="size-4" />}
+            >
               החלפת סוג פגישה
             </SectionTitle>
             <div className="space-y-3">

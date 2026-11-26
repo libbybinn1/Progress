@@ -143,6 +143,7 @@ Tight. If late, **cut the dialogue to the first 40s** (at least both commitments
 | Transcript or tasks missing | Fallback switch on, then reset (section 4) and re-record. |
 | R does not update | Reload R, and confirm the same browser profile and origin. |
 | No 90% reminder | Click **"ניצול ל-90%"**. It fires immediately. |
+| Client still shows the call after you stop recording | Expected: the provider side ends the call when recording stops. The client clicks **"סיים שיחה"**. |
 | Video call dropped mid-recording | Don't reconnect. Press **"עצור"** and continue; the fixtures cover the transcript and tasks. |
 | Usage already at 100%, a mistake | **"איפוס נתוני הדמו"**. The buttons only move usage up. |
 | Swap rejected "נותרו רק N" | Check the in-person balance; **"חידוש החבילה"** adds the package back, then request again. |

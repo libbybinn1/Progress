@@ -48,18 +48,18 @@ export function ClientFile({ clientId }: { clientId: string }) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-start sm:justify-between">
+      <header className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-slate-900">{client.name}</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{client.name}</h1>
           <p className="text-sm text-muted-foreground">איש/אשת קשר: {client.contactName}</p>
         </div>
         {contract && (
           <dl className="grid grid-cols-2 gap-3 sm:flex sm:gap-6">
-            <div className="rounded-xl bg-slate-50 px-4 py-2">
+            <div className="rounded-xl bg-slate-50 px-4 py-2.5 ring-1 ring-slate-100">
               <dt className="text-xs text-muted-foreground">מחיר החוזה</dt>
               <dd className="text-lg font-bold text-slate-900">{formatILS(contract.price)}</dd>
             </div>
-            <div className="rounded-xl bg-indigo-50 px-4 py-2">
+            <div className="rounded-xl bg-indigo-50 px-4 py-2.5 ring-1 ring-indigo-100">
               <dt className="flex items-center gap-1.5 text-xs text-indigo-700">
                 תעריף שעתי אמיתי
                 <Badge variant="outline" className="border-indigo-200 bg-white text-indigo-700">

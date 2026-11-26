@@ -111,7 +111,7 @@ export function StageCard({
       <span
         aria-hidden
         className={cn(
-          "absolute -start-[33px] top-5 size-4 rounded-full border-2 border-white ring-2",
+          "absolute -start-[33px] top-5 size-4 rounded-full border-2 border-white ring-2 transition-colors duration-500",
           completed && "bg-emerald-500 ring-emerald-200",
           active && "bg-indigo-600 ring-indigo-200",
           blocked && "bg-amber-500 ring-amber-200",
@@ -120,13 +120,17 @@ export function StageCard({
       />
       <div
         className={cn(
-          "space-y-3 rounded-xl border bg-white p-4 shadow-sm",
-          blocked ? "border-warning-border bg-warning/40" : active ? "border-indigo-200" : "border-slate-200",
+          "space-y-3 rounded-2xl border bg-white p-4 shadow-sm transition-[border-color,box-shadow,background-color] duration-500 sm:p-5",
+          blocked
+            ? "border-2 border-amber-400 bg-amber-50/50 shadow-md shadow-amber-100 ring-4 ring-amber-100"
+            : active
+              ? "border-indigo-200 ring-1 ring-indigo-100"
+              : "border-slate-200",
         )}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-bold text-slate-900">
+            <h3 className="text-base font-bold text-slate-900 sm:text-lg">
               {index}. {stage.title}
             </h3>
             <StageStatusBadge status={stage.status} audience="provider" />
@@ -151,7 +155,7 @@ export function StageCard({
         </div>
 
         {blocked && (
-          <div className="rounded-lg border border-warning-border bg-warning px-3 py-2 text-sm font-semibold text-warning-foreground">
+          <div className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-amber-200 animate-in fade-in duration-500">
             ממתין ללקוח ⏸️ — השלב ימשיך כשהלקוח ישלים את המשימה החוסמת
           </div>
         )}

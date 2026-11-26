@@ -12,15 +12,15 @@ export function PortalVideoCard({ contractId }: { contractId: string }) {
   const panelId = useId();
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-xs">
+    <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-3 rounded-xl p-4 text-start outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="flex w-full items-center gap-3 rounded-2xl p-4 text-start transition-colors sm:p-5 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring/50"
       >
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-indigo-100 text-indigo-700">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-200">
           <Video className="size-4" />
         </span>
         <span className="min-w-0 flex-1">

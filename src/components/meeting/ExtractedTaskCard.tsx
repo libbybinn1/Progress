@@ -13,8 +13,12 @@ export function ExtractedTaskCard({ task, dueDateText }: { task: Task; dueDateTe
   const done = task.status === "done";
   return (
     <li
-      className={`rounded-xl border p-4 shadow-sm ${
-        task.isBlocking && !done ? "border-warning-border bg-warning/40" : "border-slate-200 bg-white"
+      className={`rounded-xl border p-4 shadow-sm transition-colors duration-500 animate-in fade-in slide-in-from-bottom-2 ${
+        task.isBlocking && !done
+          ? "border-amber-300 bg-amber-50 shadow-amber-100 ring-2 ring-amber-100"
+          : done
+            ? "border-emerald-200 bg-emerald-50/40"
+            : "border-slate-200 bg-white"
       }`}
     >
       <div className="flex items-start gap-3">
@@ -29,7 +33,7 @@ export function ExtractedTaskCard({ task, dueDateText }: { task: Task; dueDateTe
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
             {task.isBlocking && (
-              <Badge variant="outline" className="border-warning-border bg-warning text-warning-foreground">
+              <Badge variant="outline" className="border-amber-300 bg-amber-100 font-bold text-amber-800">
                 <Lock aria-hidden />
                 חוסם את השלב
               </Badge>

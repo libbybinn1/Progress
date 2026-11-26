@@ -23,31 +23,43 @@ function KpiCard({
   hint?: ReactNode;
   tone?: "default" | "warning";
 }) {
+  const warn = tone === "warning";
   return (
     <div
       className={cn(
-        "rounded-xl border bg-card p-5 shadow-sm",
-        tone === "warning" ? "border-warning-border bg-warning/40" : "border-slate-200",
+        "relative overflow-hidden rounded-2xl border bg-card p-4 shadow-sm transition-colors duration-500 sm:p-5",
+        warn ? "border-amber-300 bg-amber-50 shadow-amber-100 ring-4 ring-amber-100/70" : "border-slate-200",
       )}
     >
-      <div
-        className={cn(
-          "mb-2 flex items-center justify-between gap-2 text-xs font-semibold",
-          tone === "warning" ? "text-warning-foreground" : "text-slate-500",
-        )}
-      >
-        <span className="flex items-center gap-1">{label}</span>
-        {icon}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-1.5 text-xs font-semibold",
+              warn ? "text-amber-800" : "text-slate-500",
+            )}
+          >
+            {label}
+          </div>
+          <div
+            className={cn(
+              "mt-2 text-2xl font-extrabold leading-none tracking-tight tabular-nums sm:text-3xl",
+              warn ? "text-amber-900" : "text-slate-900",
+            )}
+          >
+            {value}
+          </div>
+        </div>
+        <span
+          className={cn(
+            "hidden size-10 shrink-0 place-items-center rounded-xl sm:grid",
+            warn ? "bg-amber-500 text-white shadow-md shadow-amber-200" : "bg-slate-50 ring-1 ring-slate-100",
+          )}
+        >
+          {icon}
+        </span>
       </div>
-      <div
-        className={cn(
-          "text-2xl font-extrabold",
-          tone === "warning" ? "text-warning-foreground" : "text-slate-900",
-        )}
-      >
-        {value}
-      </div>
-      {hint && <div className="mt-1 text-xs text-slate-500">{hint}</div>}
+      {hint && <div className={cn("mt-3 text-xs", warn ? "font-medium text-amber-800" : "text-slate-500")}>{hint}</div>}
     </div>
   );
 }
@@ -71,16 +83,16 @@ export function KpiCards() {
   const openBlockers = useAppStore((s) => selectOpenBlockingTasks(s).length);
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       <KpiCard
         label="לקוחות פעילים"
-        icon={<Users className="size-4 text-primary" aria-hidden />}
+        icon={<Users className="size-5 text-primary" aria-hidden />}
         value={activeClients}
         hint={`${contractCount} חוזים במערכת`}
       />
       <KpiCard
         label="שווי חוזים כולל"
-        icon={<Wallet className="size-4 text-primary" aria-hidden />}
+        icon={<Wallet className="size-5 text-primary" aria-hidden />}
         value={formatILS(totalValue)}
         hint="סך מחירי החבילות"
       />
@@ -88,18 +100,18 @@ export function KpiCards() {
         label={
           <>
             שכר שעתי אמיתי ממוצע
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+            <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
               🔒 פרטי
             </span>
           </>
         }
-        icon={<Lock className="size-4 text-emerald-600" aria-hidden />}
+        icon={<Lock className="size-5 text-emerald-600" aria-hidden />}
         value={
           avgRate === null ? (
             "—"
           ) : (
             <>
-              {formatILS(avgRate)} <span className="text-sm font-normal text-slate-500">/ שעה</span>
+              {formatILS(avgRate)} <span className="text-sm font-medium tracking-normal text-slate-500">/ שעה</span>
             </>
           )
         }
@@ -111,7 +123,7 @@ export function KpiCards() {
       />
       <KpiCard
         label="משימות חוסמות פתוחות"
-        icon={<TriangleAlert className="size-4" aria-hidden />}
+        icon={<TriangleAlert className={cn("size-5", openBlockers ? "text-white" : "text-slate-400")} aria-hidden />}
         value={openBlockers}
         hint={openBlockers ? "ממתינות לפעולת הלקוח" : "אין עיכובים מצד לקוחות"}
         tone={openBlockers ? "warning" : "default"}
