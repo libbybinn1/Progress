@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { PageTitle } from "@/components/layout/PageTitle";
+import { ClientFile } from "@/components/client-file/ClientFile";
 
-// Owner: Dev A — placeholder from hour 1.
+// Owner: A3. Next 16: `params` is a Promise — awaited here, then the client-only view reads the store.
 export const metadata: Metadata = { title: "תיק לקוח" };
 
-export default function Page() {
-  return <PageTitle title="תיק לקוח" description="שלבים ופגישות · חוזה · ניצול ותזכורות" />;
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <ClientFile clientId={decodeURIComponent(id)} />;
 }

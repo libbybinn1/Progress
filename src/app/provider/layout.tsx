@@ -1,4 +1,5 @@
 import { AppHeader } from "@/components/layout/AppHeader";
+import { ReminderWatcher } from "@/components/reminders/ReminderWatcher";
 import { clients } from "@/data/mockData";
 
 // DECISION: nav links to the seeded client/portal so the demo can jump between screens.
@@ -13,6 +14,7 @@ export default function ProviderLayout({ children }: LayoutProps<"/provider">) {
   return (
     <>
       <AppHeader subtitle="תצוגת יועצת" nav={nav} />
+      <ReminderWatcher audience="provider" />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8">{children}</main>
     </>
   );

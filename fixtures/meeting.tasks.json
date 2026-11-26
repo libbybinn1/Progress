@@ -1,0 +1,6 @@
+{
+  "tasks": [
+    { "title": "לשלוח את נתוני העלויות של חומרי הגלם", "owner": "client", "dueDateText": "עד יום ראשון", "isBlocking": true },
+    { "title": "לבחור שלוש סדנאות לפיילוט", "owner": "client", "dueDateText": "עד יום חמישי", "isBlocking": false }
+  ]
+}

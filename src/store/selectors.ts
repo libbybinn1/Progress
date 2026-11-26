@@ -4,7 +4,9 @@
 // Usage in components (Zustand v5 needs stable references for arrays/objects):
 //   const stages = useAppStore(useShallow((s) => selectStagesForContract(s, contractId)));
 //   const remaining = useAppStore((s) => selectRemaining(s, contractId, 'video'));   // primitives: no useShallow
-// For object results (e.g. selectQuotaSummary) prefer `useShallow` or compute from several primitive selectors.
+// ⚠️ useShallow compares array ITEMS by identity: fine for filter()/sort() results (same entity objects),
+// but a selector that builds NEW objects (e.g. selectQuotaSummary, .map(x => ({...}))) loops forever.
+// For those: `const json = useAppStore(s => JSON.stringify(selectQuotaSummary(s, id)))` + `useMemo(() => JSON.parse(json), [json])`.
 
 import type { AppData } from './useAppStore';
 import type { QuotaKey, Stage, Task } from '@/types';
@@ -102,7 +104,7 @@ export interface QuotaSummary {
   percent: number | null;
 }
 
-/** One row per template quota type — for meters. Returns a new array: use with `useShallow`. */
+/** One row per template quota type — for meters. Builds NEW objects: do NOT wrap in useShallow (see top). */
 export const selectQuotaSummary = (s: S, contractId: string): QuotaSummary[] =>
   s.serviceTemplate.quotaTypes.map((qt) => ({
     key: qt.key,

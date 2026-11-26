@@ -56,6 +56,6 @@ Read first: `CLAUDE.md` (rules, §6 demo script), `STATUS.md` (store actions, se
 - **No `npm install`, no `npm run build`, no `next dev`.** Other agents share this checkout. Verify with `npx tsc --noEmit` and `npx eslint <your files>`, and fix errors only in files you own. Errors from files that other slices haven't written yet are expected.
 - **No git commands.** The integrator commits.
 - Hebrew UI, RTL, logical classes only (`ps/pe/ms/me/start/end`, `text-start/end`). Dates DD.MM.YYYY, ₪. Wrap English product names in `<bdi>`. Use shadcn components from `@/components/ui/*`: button, card, badge, progress, tabs, dialog, input, label, textarea, select, switch, separator, scroll-area, sonner (`import { toast } from "sonner"`).
-- Store usage: `useAppStore(useShallow(s => selectX(s, id)))` for array or object results (`import { useShallow } from "zustand/react/shallow"`).
+- Store usage: `useAppStore(useShallow(s => selectX(s, id)))` for selectors that return **filtered entity arrays**. A selector that builds **new objects**, such as `selectQuotaSummary` or `.map(x => ({…}))`, loops forever under `useShallow`. For those, select `JSON.stringify(...)` and `JSON.parse` it in `useMemo`.
 - Visual reference: `docs/ScopeGuard-spec.html`. Use slate neutrals, indigo-600 primary, amber for blocked (`bg-warning text-warning-foreground border-warning-border`), emerald for done, rose for over-quota, `rounded-xl` cards.
 - Mark anything not specified with `// DECISION:`.
