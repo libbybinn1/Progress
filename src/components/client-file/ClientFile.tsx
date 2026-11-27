@@ -33,7 +33,15 @@ function NotFound({ title, text }: { title: string; text: string }) {
   );
 }
 
-export function ClientFile({ clientId }: { clientId: string }) {
+const TABS = [
+  { value: "stages", label: "שלבים ופגישות", hint: "פגישות ומשימות בכל שלב" },
+  { value: "contract", label: "חוזה", hint: "מחיר, מכסות והיקף" },
+  { value: "usage", label: "ניצול ותזכורות", hint: "כמה נוצל ומתי מזכירים" },
+] as const;
+
+export function ClientFile({ clientId, initialTab }: { clientId: string; initialTab?: string }) {
+  // `?tab=usage` / `?tab=contract` opens that tab directly (deep links from other screens).
+  const defaultTab = TABS.some((t) => t.value === initialTab) ? initialTab : "stages";
   const hydrated = useSyncExternalStore(subscribeHydration, getHydrated, getServerHydrated);
   const client = useAppStore((s) => selectClient(s, clientId));
   const contract = useAppStore((s) => selectContractForClient(s, clientId));
@@ -83,17 +91,18 @@ export function ClientFile({ clientId }: { clientId: string }) {
       {!contract ? (
         <NotFound title="אין חוזה ללקוח זה" text="יש להעלות חוזה כדי להציג שלבים, מכסות וניצול." />
       ) : (
-        <Tabs defaultValue="stages">
-          <TabsList className="w-full sm:w-fit">
-            <TabsTrigger value="stages" className="sm:px-4">
-              שלבים ופגישות
-            </TabsTrigger>
-            <TabsTrigger value="contract" className="sm:px-4">
-              חוזה
-            </TabsTrigger>
-            <TabsTrigger value="usage" className="sm:px-4">
-              ניצול ותזכורות
-            </TabsTrigger>
+        <Tabs defaultValue={defaultTab}>
+          <TabsList className="grid w-full grid-cols-3 gap-1 group-data-horizontal/tabs:h-auto sm:w-fit">
+            {TABS.map((t) => (
+              <TabsTrigger
+                key={t.value}
+                value={t.value}
+                className="h-auto flex-col items-center gap-0 px-2 py-1.5 whitespace-normal sm:min-w-40 sm:px-4"
+              >
+                <span className="text-sm font-bold">{t.label}</span>
+                <span className="text-[11px] leading-tight font-normal text-muted-foreground">{t.hint}</span>
+              </TabsTrigger>
+            ))}
           </TabsList>
           <TabsContent value="stages" className="pt-4">
             <StagesTab contractId={contract.id} />

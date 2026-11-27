@@ -1,7 +1,6 @@
 "use client";
 
-// Tab 3 — usage & reminders: meters, usage log, reminder rules (read-only), swaps.
-import { Bell } from "lucide-react";
+// Tab 3 — usage & reminders: meters, reminder rules editor (spec p.10), usage log, swaps.
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "@/store/useAppStore";
 import { formatDateHe } from "@/lib/format";
@@ -9,8 +8,9 @@ import type { QuotaKey } from "@/types";
 import { QuotaMeters } from "@/components/meters/QuotaMeters";
 import { SwapApprovals } from "@/components/swap/SwapApprovals";
 import { SwapRequestForm } from "@/components/swap/SwapRequestForm";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { describeReminderRule, formatAmount, QUOTA_LABEL_FALLBACK } from "./labels";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatAmount, QUOTA_LABEL_FALLBACK } from "./labels";
+import { ReminderRulesEditor } from "./ReminderRulesEditor";
 
 function useQuotaMeta() {
   const quotaTypes = useAppStore((s) => s.serviceTemplate.quotaTypes);
@@ -69,28 +69,6 @@ function UsageLog({ contractId }: { contractId: string }) {
   );
 }
 
-function ReminderRulesList() {
-  const rules = useAppStore((s) => s.reminderRules);
-  const quotaMeta = useQuotaMeta();
-
-  return (
-    <ul className="space-y-2">
-      {rules.map((r) => {
-        const q = quotaMeta(r.quota);
-        return (
-          <li key={r.id} className="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2">
-            <Bell className="mt-0.5 size-4 shrink-0 text-indigo-600" aria-hidden />
-            <div className="space-y-0.5">
-              <p className="text-slate-800">{describeReminderRule(r, q.label, q.unit)}</p>
-              <p className="text-xs text-muted-foreground">הודעה: ״{r.messageHe}״</p>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 export function UsageTab({ contractId }: { contractId: string }) {
   return (
     <div className="space-y-4">
@@ -99,22 +77,16 @@ export function UsageTab({ contractId }: { contractId: string }) {
       <SwapApprovals contractId={contractId} side="provider" />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="font-bold">יומן ניצול</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <UsageLog contractId={contractId} />
-          </CardContent>
-        </Card>
+        <ReminderRulesEditor />
 
         <div className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle className="font-bold">כללי תזכורות</CardTitle>
+              <CardTitle className="font-bold">יומן ניצול</CardTitle>
+              <CardDescription>כל פגישה ושעת עבודה שנספרו בחבילה</CardDescription>
             </CardHeader>
             <CardContent>
-              <ReminderRulesList />
+              <UsageLog contractId={contractId} />
             </CardContent>
           </Card>
           <SwapRequestForm contractId={contractId} requestedBy="provider" />

@@ -114,13 +114,16 @@ Open:
   - `/api/parse-contract` on `fixtures/contract-he.pdf` → `source: live`, ₪9,500 / 3 in-person / 5 video, **consult_hours null** (correct), availability and scope correct, about 3.5s.
   - `/api/extract-tasks` on the demo transcript → `source: live`, the same 2 tasks, blocking flag correct.
   - **On the corporate network, start with `npm run demo` (prod) or `npm run dev:corp`.** These add `--use-system-ca`; without it Azure calls fail silently and the routes serve fixtures.
-- **Azure Speech is not set up yet** (separate resource). `/api/transcribe` serves the fixture transcript.
+- **Live transcription (2026-11-27):** `/api/transcribe` → `gpt-4o-transcribe` on a separate resource (`AZURE_STT_ENDPOINT` / `AZURE_STT_API_KEY`, East US 2, `language=he`), then gpt-4o splits the text into provider/client turns (`src/lib/speech/azureOpenAITranscribe.ts`).
+  - Verified with real Hebrew audio (Windows TTS voice "Asaf", 22s): `source: live` in 7.5s, speakers split correctly. `/api/extract-tasks` on that transcript is also live and returns the 2 tasks with the blocking flag correct.
+  - Azure AI Speech (`AZURE_SPEECH_KEY/REGION`) is still supported as the second engine.
+  - **If transcription fails, the meeting screen shows an amber "מוצג תמלול לדוגמה" warning.** The sample is never presented as the real conversation.
 - The pitch judge line claims scope detection the demo doesn't show (team decision).
 - Two edge cases are documented in the runbook: a WebRTC reconnect mid-recording loses the client's audio, and near-simultaneous writes in both tabs mean the last writer wins.
 
 ## Blocked / missing
 - **GitHub remote:** `gh` was not authenticated on the lead machine, so the private repo `scopeguard` is not created or pushed yet.
-- **Azure Speech:** not set up yet. Live Hebrew transcription (he-IL fast transcription with diarization, webm/opus input) is untested.
+- **Transcription from the browser recorder** (webm/opus from MediaRecorder) has not yet been tested end to end with a real mic. The WAV path is verified.
 - **Corporate network:** TLS interception breaks Node HTTPS (e.g. `npx shadcn add`). Workaround: `NODE_OPTIONS=--use-system-ca` (Node ≥ 22.15).
 
 ## Requests (to Dev A)

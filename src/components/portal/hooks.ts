@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import { isSignalingSupported, SignalingChannel } from "@/lib/webrtc/signaling";
 import { useAppStore } from "@/store/useAppStore";
 
 // Sticky: a storage-event rehydrate briefly flips hasHydrated() back to false; we don't want the
@@ -61,4 +62,33 @@ export function useNewTaskIds(contractId: string | undefined): ReadonlySet<strin
   }, [contractId]);
 
   return newIds;
+}
+
+/**
+ * True while the provider is in a video call for this room (the contract id).
+ * Listen-only: opens its own client-role SignalingChannel and NEVER sends, so it is invisible to
+ * the call itself. The provider's VideoCall sends an unaddressed 'join' when it starts and 'leave'
+ * when it hangs up / closes the tab; addressed offer/ice messages are filtered out by the channel.
+ * Limitation: 'join' is sent once, so a portal tab opened (or reloaded) after the provider started
+ * won't know until she restarts the call — the manual video card covers that case.
+ */
+export function useProviderInCall(roomId: string | undefined): boolean {
+  // DECISION: keyed by room so switching rooms never shows a stale "live" without a reset effect.
+  const [liveRoom, setLiveRoom] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!roomId || !isSignalingSupported()) return;
+    const channel = new SignalingChannel(roomId, "client");
+    const off = channel.onMessage((msg) => {
+      if (msg.role !== "provider") return;
+      if (msg.type === "join") setLiveRoom(roomId);
+      else if (msg.type === "leave") setLiveRoom((r) => (r === roomId ? null : r));
+    });
+    return () => {
+      off();
+      channel.close();
+    };
+  }, [roomId]);
+
+  return !!roomId && liveRoom === roomId;
 }

@@ -80,7 +80,7 @@ export function OpenBlockingTasks() {
           <h2 id="blockers-heading" className="text-lg font-bold text-slate-900">
             משימות חוסמות פתוחות
           </h2>
-          <p className="text-xs text-slate-500">משימות של לקוחות שמעכבות את התקדמות השלב</p>
+          <p className="text-xs text-slate-500">משימות שהלקוח צריך לסיים כדי שהשלב יתקדם</p>
         </div>
         {tasks.length > 0 && (
           <span className="grid size-7 shrink-0 place-items-center rounded-full bg-amber-500 text-sm font-extrabold text-white tabular-nums">
@@ -93,7 +93,12 @@ export function OpenBlockingTasks() {
           <span className="grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-600 ring-8 ring-emerald-50/50">
             <CircleCheck className="size-7" aria-hidden />
           </span>
-          <p className="max-w-60 text-sm font-medium text-emerald-700">אין משימות חוסמות פתוחות — כל השלבים מתקדמים כמתוכנן.</p>
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-emerald-700">אף לקוח לא מעכב כרגע</p>
+            <p className="max-w-64 text-xs leading-relaxed text-slate-500">
+              כשמשימה של לקוח עוצרת שלב (למשל אחרי פגישה), היא תופיע כאן עד שהלקוח יסמן אותה כבוצעה.
+            </p>
+          </div>
         </div>
       ) : (
         <ul className="divide-y divide-amber-100 bg-amber-50/30">

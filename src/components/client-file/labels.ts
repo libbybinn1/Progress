@@ -8,6 +8,13 @@ export const MODE_META: Record<MeetingMode, { label: string; Icon: LucideIcon }>
   phone: { label: "טלפון", Icon: Phone },
 };
 
+/** Start-button label on a planned meeting (spec p.6). */
+export const START_LABEL: Record<MeetingMode, string> = {
+  in_person: "התחל הקלטה",
+  video: "התחל פגישת וידאו",
+  phone: "התחל הקלטת שיחה",
+};
+
 export const MODE_OPTIONS: Record<MeetingMode, string> = {
   in_person: MODE_META.in_person.label,
   video: MODE_META.video.label,
@@ -28,10 +35,12 @@ export function formatAmount(amount: number, unit: "meeting" | "hour"): string {
   return amount === 1 ? "פגישה אחת" : `${n} פגישות`;
 }
 
-/** Read-only Hebrew description of a reminder rule (see mockData DECISION on count/percent). */
+/** Plain Hebrew sentence for a reminder rule. count → remaining ≤ X; percent → used % ≥ X (see STATUS DECISIONs). */
 export function describeReminderRule(rule: ReminderRule, quotaLabel: string, unit: "meeting" | "hour"): string {
   if (rule.kind === "percent") {
-    return `כשהניצול של ${quotaLabel} מגיע ל־${rule.threshold}% ומעלה`;
+    return `כשהלקוח ניצל ${rule.threshold}% מ${quotaLabel}`;
   }
-  return `כשנותרו ${formatAmount(rule.threshold, unit)} או פחות ב${quotaLabel}`;
+  if (rule.threshold <= 0) return `כשנגמרו ה${quotaLabel}`;
+  const verb = rule.threshold === 1 ? "כשנשארה" : "כשנשארו";
+  return `${verb} ${formatAmount(rule.threshold, unit)} ב${quotaLabel}`;
 }

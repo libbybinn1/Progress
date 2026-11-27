@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { PageTitle } from "@/components/layout/PageTitle";
+import { DemoGuide } from "@/components/guide/DemoGuide";
+import { WelcomeStrip } from "@/components/dashboard/WelcomeStrip";
 import { KpiCards } from "@/components/dashboard/KpiCards";
 import { ClientCards } from "@/components/dashboard/ClientCards";
 import { OpenBlockingTasks } from "@/components/dashboard/OpenBlockingTasks";
@@ -8,10 +9,12 @@ import { DashboardSwapApprovals } from "@/components/dashboard/DashboardSwapAppr
 export const metadata: Metadata = { title: "לוח בקרה" };
 
 // Server component shell; all data comes from the client-side store.
+// The welcome strip is the page heading (h1); the demo guide follows it here (the layout skips it on /provider).
 export default function Page() {
   return (
     <>
-      <PageTitle title="לוח בקרה" description="לקוחות, מדי ניצול ומשימות חוסמות פתוחות" />
+      <WelcomeStrip />
+      <DemoGuide slot="dashboard" />
       <div className="space-y-6">
         <KpiCards />
         <DashboardSwapApprovals />

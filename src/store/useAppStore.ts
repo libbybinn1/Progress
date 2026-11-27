@@ -14,6 +14,7 @@ import type {
   Contract,
   Meeting,
   PlannedMeeting,
+  ReminderRule,
   ServiceTemplate,
   Stage,
   StageStatus,
@@ -57,6 +58,13 @@ export interface AppActions {
   // Tasks (stage blocking is recomputed automatically)
   addTasks: (tasks: (Omit<Task, 'id'> & { id?: string })[]) => Task[];
   setTaskStatus: (taskId: string, status: Task['status']) => void;
+  /** Edit a task (title, dueDate, isBlocking, owner…). Stage blocking is recomputed. */
+  updateTask: (taskId: string, patch: Partial<Omit<Task, 'id' | 'contractId'>>) => void;
+  /** Delete a task. Stage blocking is recomputed. */
+  deleteTask: (taskId: string) => void;
+
+  // Reminder rules (the provider defines her own — spec p.10)
+  setReminderRules: (rules: ReminderRule[]) => void;
 
   // Swaps (in-person → video etc., needs both sides)
   requestSwap: (req: Pick<SwapRequest, 'contractId' | 'from' | 'to' | 'amount' | 'requestedBy'>) => SwapRequest;
@@ -191,6 +199,25 @@ export const useAppStore = create<AppState>()(
         });
         return created;
       },
+
+      updateTask: (taskId, patch) =>
+        set((s) => {
+          const task = s.tasks.find((t) => t.id === taskId);
+          if (!task) return {};
+          const tasks = s.tasks.map((t) => (t.id === taskId ? { ...t, ...patch } : t));
+          const stageIds = [task.stageId, ...(patch.stageId ? [patch.stageId] : [])];
+          return { tasks, stages: syncStageBlocking(s.stages, tasks, stageIds) };
+        }),
+
+      deleteTask: (taskId) =>
+        set((s) => {
+          const task = s.tasks.find((t) => t.id === taskId);
+          if (!task) return {};
+          const tasks = s.tasks.filter((t) => t.id !== taskId);
+          return { tasks, stages: syncStageBlocking(s.stages, tasks, [task.stageId]) };
+        }),
+
+      setReminderRules: (rules) => set({ reminderRules: rules }),
 
       setTaskStatus: (taskId, status) =>
         set((s) => {

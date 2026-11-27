@@ -1,75 +1,91 @@
 "use client";
 
-// A planned meeting inside a stage. Not done → "record" link. Done → recorded meeting + its tasks.
+// One planned meeting in the "פגישות היועצת בשלב" column (spec p.6–7).
+// Not done → a big start button (video / recording). Done → date · duration + "צפייה בתמלול".
 import Link from "next/link";
-import { Mic } from "lucide-react";
-import { useShallow } from "zustand/react/shallow";
+import { CheckCircle2, FileText, Mic, Video } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/useAppStore";
-import { selectMeetingForPlanned, selectTasksForMeeting } from "@/store/selectors";
+import { selectMeetingForPlanned } from "@/store/selectors";
 import { formatDateHe } from "@/lib/format";
 import type { PlannedMeeting } from "@/types";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MODE_META } from "./labels";
-import { TaskList } from "./TaskList";
+import { MODE_META, START_LABEL } from "./labels";
 
 function formatMinutes(minutes: number): string {
   if (minutes < 1) return `${Math.max(1, Math.round(minutes * 60))} שנ׳`;
   return `${Math.round(minutes)} דק׳`;
 }
 
-function RecordedMeeting({ plannedMeetingId }: { plannedMeetingId: string }) {
-  const meeting = useAppStore((s) => selectMeetingForPlanned(s, plannedMeetingId));
-  const tasks = useAppStore(useShallow((s) => (meeting ? selectTasksForMeeting(s, meeting.id) : [])));
-
-  if (!meeting) {
-    return <p className="text-xs text-muted-foreground">הפגישה סומנה כבוצעה, אך אין לה הקלטה.</p>;
-  }
-
-  const clientTasks = tasks.filter((t) => t.owner === "client");
-  const providerTasks = tasks.filter((t) => t.owner === "provider");
-
-  return (
-    <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">
-        התקיימה ב־{formatDateHe(meeting.startedAt)} · משך {formatMinutes(meeting.durationMinutes)}
-      </p>
-      {tasks.length === 0 ? (
-        <p className="text-xs text-muted-foreground">אין משימות מפגישה זו.</p>
-      ) : (
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-          <TaskList title="משימות הלקוח" tasks={clientTasks} tone="client" />
-          <TaskList title="משימות היועצת" tasks={providerTasks} tone="provider" />
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function PlannedMeetingItem({ planned }: { planned: PlannedMeeting }) {
+export function PlannedMeetingItem({
+  planned,
+  isNext,
+  canStart,
+  quiet,
+}: {
+  planned: PlannedMeeting;
+  isNext: boolean;
+  canStart: boolean;
+  /** Later stages: a small start button, so the current stage stays visually primary. */
+  quiet?: boolean;
+}) {
   const { label, Icon } = MODE_META[planned.mode];
+  const meeting = useAppStore((s) => (planned.done ? selectMeetingForPlanned(s, planned.id) : undefined));
+  const href = `/provider/meeting/${planned.id}`;
 
   return (
-    <li className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-slate-900">{planned.title}</span>
-          <Badge variant="outline" className="bg-white text-slate-600">
-            <Icon aria-hidden /> {label}
-          </Badge>
-          {planned.done && (
-            <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">
-              בוצעה
-            </Badge>
+    <li
+      className={cn(
+        "rounded-xl border p-3",
+        planned.done ? "border-slate-200 bg-white" : isNext ? "border-indigo-200 bg-indigo-50/50" : "border-slate-200 bg-slate-50/60",
+      )}
+    >
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden
+          className={cn(
+            "grid size-9 shrink-0 place-items-center rounded-lg",
+            planned.done ? "bg-emerald-50 text-emerald-600" : "bg-white text-indigo-600 ring-1 ring-indigo-100",
           )}
+        >
+          {planned.done ? <CheckCircle2 className="size-5" /> : <Icon className="size-5" />}
+        </span>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="font-medium text-slate-900">{planned.title}</p>
+          <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+            <Icon className="size-3.5" aria-hidden /> {label}
+            {planned.done &&
+              (meeting ? (
+                <span>
+                  · התקיימה ב־{formatDateHe(meeting.startedAt)} · {formatMinutes(meeting.durationMinutes)}
+                </span>
+              ) : (
+                <span>· בוצעה</span>
+              ))}
+          </p>
         </div>
-        {!planned.done && (
-          <Button size="sm" nativeButton={false} render={<Link href={`/provider/meeting/${planned.id}`} />}>
-            <Mic aria-hidden /> הקלטת פגישה
-          </Button>
-        )}
       </div>
-      {planned.done && <RecordedMeeting plannedMeetingId={planned.id} />}
+
+      {planned.done ? (
+        <div className="mt-2 ps-12">
+          <Link href={href} className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline">
+            <FileText className="size-3.5" aria-hidden /> צפייה בתמלול
+          </Link>
+        </div>
+      ) : (
+        canStart && (
+          <Button
+            size={quiet ? "sm" : "lg"}
+            variant={isNext ? "default" : "outline"}
+            className={quiet ? "ms-12 mt-2" : "mt-3 h-11 w-full text-base"}
+            nativeButton={false}
+            render={<Link href={href} />}
+          >
+            {planned.mode === "video" ? <Video aria-hidden /> : <Mic aria-hidden />}
+            {START_LABEL[planned.mode]}
+          </Button>
+        )
+      )}
     </li>
   );
 }

@@ -2,7 +2,7 @@
 // src/components/dashboard/ClientCards.tsx — one card per client contract on /provider.
 
 import Link from "next/link";
-import { ChevronLeft, Users } from "lucide-react";
+import { ChevronLeft, ExternalLink, Plus, Users } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "@/store/useAppStore";
 import { selectClient, selectContract, selectStagesForContract } from "@/store/selectors";
@@ -45,9 +45,9 @@ function ClientCard({ contractId }: { contractId: string }) {
         </div>
         <Link
           href={`/provider/clients/${client.id}`}
-          className="flex shrink-0 items-center gap-1 rounded-xl bg-indigo-50 px-3 py-2 text-sm font-bold text-primary transition-colors hover:bg-indigo-100 hover:text-indigo-800"
+          className="flex shrink-0 items-center gap-1 rounded-xl bg-primary px-3.5 py-2 text-sm font-bold text-primary-foreground shadow-sm transition-colors hover:bg-primary/85"
         >
-          לתיק הלקוח
+          פתח תיק לקוח
           <ChevronLeft className="size-4" aria-hidden />
         </Link>
       </div>
@@ -88,7 +88,19 @@ function ClientCard({ contractId }: { contractId: string }) {
       )}
 
       <div className="space-y-2">
-        <div className="text-xs font-semibold text-slate-500">ניצול החבילה</div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-xs font-semibold text-slate-500">ניצול החבילה</div>
+          <a
+            href={"/portal/" + client.portalToken}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1 text-xs font-semibold text-primary hover:text-indigo-800 hover:underline"
+          >
+            מה הלקוח רואה
+            <ExternalLink className="size-3" aria-hidden />
+            <span className="sr-only">(נפתח בלשונית חדשה)</span>
+          </a>
+        </div>
         <QuotaMeters contractId={contractId} audience="provider" compact />
       </div>
     </li>
@@ -104,14 +116,26 @@ export function ClientCards() {
         <h2 id="clients-heading" className="text-lg font-bold text-slate-900">
           לקוחות וחוזים פעילים
         </h2>
-        <p className="text-xs text-slate-500">מחיר החבילה, השלב הנוכחי ומדי הניצול של כל לקוח</p>
+        <p className="text-xs text-slate-500">לכל לקוח: באיזה שלב הוא נמצא וכמה נוצל מהחבילה. בתיק הלקוח נמצאים השלבים, הפגישות והמשימות.</p>
       </div>
       {contractIds.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center">
           <span className="grid size-12 place-items-center rounded-2xl bg-indigo-50 text-indigo-600">
             <Users className="size-6" aria-hidden />
           </span>
-          <p className="text-sm text-slate-500">עדיין אין לקוחות. אפשר להוסיף לקוח חדש מהתפריט.</p>
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-slate-800">עדיין אין לקוחות</p>
+            <p className="max-w-sm text-sm text-slate-500">
+              מוסיפים לקוח חדש, מעלים את החוזה שלו, וה-AI ממלא את החבילה והשלבים. הלקוח יופיע כאן.
+            </p>
+          </div>
+          <Link
+            href="/provider/clients/new"
+            className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-sm hover:bg-primary/85"
+          >
+            <Plus className="size-4" aria-hidden />
+            לקוח חדש
+          </Link>
         </div>
       ) : (
         <ul className="grid grid-cols-1 gap-4 2xl:grid-cols-2">

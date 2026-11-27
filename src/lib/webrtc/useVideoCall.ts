@@ -107,6 +107,7 @@ class CallEngine {
   private failures = 0;
   private disposed = false;
   private readonly unsubscribe: () => void;
+  private presenceTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     private readonly signaling: SignalingChannel,
@@ -116,6 +117,14 @@ class CallEngine {
     this.unsubscribe = signaling.onMessage((msg) => this.enqueue(() => this.handle(msg)));
     this.emit({ status: 'waiting' });
     signaling.send({ type: 'join' });
+    // DECISION (integrator): while the provider waits with no live connection, re-announce 'join' every
+    // 2s so a portal opened (or reloaded) after the call started still sees "היועצת מחכה לך" and can join.
+    // The client side answers a join only when it has started its own call, so this is harmless.
+    if (signaling.role === 'provider') {
+      this.presenceTimer = setInterval(() => {
+        if (!this.disposed && (!this.pc || isDead(this.pc))) signaling.send({ type: 'join' });
+      }, 2000);
+    }
   }
 
   private get role(): CallRole {
@@ -308,6 +317,7 @@ class CallEngine {
   /** Sends 'leave', closes the peer connection and the channel. Does NOT stop local tracks. */
   dispose(): void {
     if (this.disposed) return;
+    if (this.presenceTimer) clearInterval(this.presenceTimer);
     this.signaling.send({ type: 'leave' });
     this.resetPc();
     this.disposed = true;

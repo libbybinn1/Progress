@@ -44,20 +44,25 @@ function extensionFor(mimeType: string): string {
 export async function transcribeRecording(
   blob: Blob,
   durationSeconds: number,
-): Promise<{ transcript: TranscriptLine[]; source: ResultSource }> {
+): Promise<{ transcript: TranscriptLine[]; source: ResultSource; error?: string }> {
   try {
     const form = new FormData();
     form.append('audio', blob, `meeting.${extensionFor(blob.type)}`);
     form.append('durationSeconds', String(durationSeconds));
-    const res = await apiFetch('/api/transcribe', { method: 'POST', body: form });
-    const body = (await res.json()) as { data?: { transcript?: unknown }; source?: ResultSource };
+    // DECISION: 45s — real transcription of ~1 min audio + speaker split can take 10-25s.
+    const res = await apiFetch('/api/transcribe', { method: 'POST', body: form, signal: AbortSignal.timeout(45_000) });
+    const body = (await res.json()) as { data?: { transcript?: unknown }; source?: ResultSource; error?: string };
     if (isTranscript(body.data?.transcript)) {
-      return { transcript: body.data.transcript, source: body.source === 'live' ? 'live' : 'fallback' };
+      return {
+        transcript: body.data.transcript,
+        source: body.source === 'live' ? 'live' : 'fallback',
+        error: body.source === 'live' ? undefined : body.error,
+      };
     }
-  } catch {
-    /* fall through to the bundled fixture */
+  } catch (err) {
+    return { transcript: TRANSCRIPT_FIXTURE.transcript, source: 'fallback', error: err instanceof Error ? err.message : 'network error' };
   }
-  return { transcript: TRANSCRIPT_FIXTURE.transcript, source: 'fallback' };
+  return { transcript: TRANSCRIPT_FIXTURE.transcript, source: 'fallback', error: 'invalid response' };
 }
 
 export async function extractTasks(

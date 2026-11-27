@@ -19,7 +19,7 @@ export function AppNav({ items }: { items: NavItem[] }) {
   return (
     <nav
       aria-label="ניווט ראשי"
-      className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-secondary p-1 sm:w-auto"
+      className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-secondary p-1 lg:w-auto"
     >
       {items.map((item, i) => {
         const active = isActive(item.href, i);
@@ -29,7 +29,7 @@ export function AppNav({ items }: { items: NavItem[] }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex-1 whitespace-nowrap rounded-lg px-2 py-2 text-center text-[13px] font-semibold transition-colors sm:flex-none sm:px-3.5 sm:text-sm",
+              "flex-1 whitespace-nowrap rounded-lg px-2 py-2 text-center text-[13px] font-semibold transition-colors sm:px-3.5 sm:text-sm lg:flex-none",
               active
                 ? "bg-white font-bold text-accent-foreground shadow-sm"
                 : "text-secondary-foreground hover:bg-white hover:text-primary",

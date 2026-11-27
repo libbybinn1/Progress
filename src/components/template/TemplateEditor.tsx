@@ -72,6 +72,10 @@ export function TemplateEditor() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold text-slate-900">עריכת התבנית</h2>
+        <p className="text-sm text-slate-600">משנים שמות ושלבים כאן, ואז שומרים. שום דבר לא משתנה עד הלחיצה על שמירה.</p>
+      </div>
       <div className="flex items-start gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
         <p>שינויים בתבנית חלים על לקוחות חדשים בלבד. לקוחות קיימים שומרים על השלבים והמכסות שלהם.</p>
@@ -183,7 +187,7 @@ export function TemplateEditor() {
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="ghost" onClick={() => setDraft(null)} disabled={!dirty}>
           <RotateCcw />
-          ביטול שינויים
+          ביטול
         </Button>
         <Button onClick={save} disabled={!dirty || hasEmpty} size="lg">
           <Save />

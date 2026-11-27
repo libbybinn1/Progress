@@ -28,6 +28,7 @@ import { selectMeetingForPlanned, selectTasksForMeeting } from "@/store/selector
 import { useAppStore } from "@/store/useAppStore";
 import type { Client, Contract, MeetingMode, PlannedMeeting, Stage, Task } from "@/types";
 import { ExtractedTaskCard } from "./ExtractedTaskCard";
+import { MeetingSteps, MeetingSummary, PortalLinkTip } from "./MeetingFlow";
 import { RecordingPanel } from "./RecordingPanel";
 import { SourceBadge } from "./SourceBadge";
 import { TranscriptView } from "./TranscriptView";
@@ -107,6 +108,7 @@ interface Session {
   phase: Phase;
   transcript?: TranscriptLine[];
   transcriptSource?: ResultSource;
+  transcriptError?: string;
   tasksSource?: ResultSource;
   /** Original due-date text per created task id (shown when it could not be parsed). */
   dueTexts: Record<string, string>;
@@ -140,9 +142,13 @@ function MeetingRoom({
   const labelOf = (key: string, fallback: string) => quotaLabels.find((q) => q.key === key)?.labelHe ?? fallback;
 
   async function runPipeline(id: string, result: RecordingResult) {
-    const { transcript, source: transcriptSource } = await transcribeRecording(result.blob, result.durationSeconds);
+    const { transcript, source: transcriptSource, error: transcriptError } = await transcribeRecording(
+      result.blob,
+      result.durationSeconds,
+    );
+    if (transcriptError) console.warn('[meeting] live transcription unavailable:', transcriptError);
     useAppStore.getState().updateMeeting(id, { transcript });
-    setSession((s) => (s ? { ...s, phase: "extracting", transcript, transcriptSource } : s));
+    setSession((s) => (s ? { ...s, phase: "extracting", transcript, transcriptSource, transcriptError } : s));
 
     const { tasks: extracted, source: tasksSource } = await extractTasks(transcript);
     // DECISION: tasks are added immediately (no review step) so the client window updates live on stage.
@@ -226,6 +232,11 @@ function MeetingRoom({
   const ModeIcon = MODE_ICON[planned.mode];
   const showCall = planned.mode === "video" && !session && recorder.source !== "mic" && recorder.source !== "simulated";
   const alreadyRecorded = !session && planned.done;
+  // Presentation only: which step of the "what will happen" strip is current.
+  const step: 0 | 1 | 2 | 3 = session ? (session.phase === "done" ? 3 : 2) : recording ? 1 : 0;
+  const usageSummary = session
+    ? `נספרו ${session.minutes} דק׳ לשעות הייעוץ${planned.mode !== "phone" ? ` ופגישה אחת ל${labelOf(planned.mode, MODE_LABEL[planned.mode])}` : ""}`
+    : "";
 
   return (
     <div className="space-y-6">
@@ -263,6 +274,8 @@ function MeetingRoom({
         </div>
       </header>
 
+      {!alreadyRecorded && <MeetingSteps current={step} />}
+
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           {alreadyRecorded ? (
@@ -273,9 +286,28 @@ function MeetingRoom({
                   {previous
                     ? `הוקלטה ב־${formatDateHe(previous.startedAt)} · ${previous.durationMinutes} דק׳. השימוש כבר נספר.`
                     : "הפגישה סומנה כבוצעה. השימוש כבר נספר."}
+                  {!previous?.transcript && " אין תמלול שמור לפגישה הזו."}
                 </CardDescription>
               </CardHeader>
+              <CardContent>
+                <Link href={`/provider/clients/${client.id}`} className={buttonVariants({ variant: "outline" })}>
+                  <ArrowRight aria-hidden />
+                  חזרה לתיק הלקוח
+                </Link>
+              </CardContent>
             </Card>
+          ) : session?.phase === "done" ? (
+            <MeetingSummary
+              clientId={client.id}
+              durationText={
+                <bdi dir="ltr" className="tabular-nums">
+                  {formatDuration(session.durationSeconds)}
+                </bdi>
+              }
+              usageText={usageSummary}
+              taskCount={tasks.length}
+              blocking={tasks.some((t) => t.isBlocking)}
+            />
           ) : session ? (
             <Card className="border-emerald-200 bg-gradient-to-b from-emerald-50/70 to-white animate-in fade-in duration-500">
               <CardHeader>
@@ -307,6 +339,8 @@ function MeetingRoom({
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
+                {planned.mode === "video" && !recording && <PortalLinkTip portalToken={client.portalToken} />}
+
                 {showCall && (
                   <VideoCall
                     roomId={contract.id}
@@ -399,11 +433,26 @@ function MeetingRoom({
                 {session?.phase === "transcribing" ? (
                   <PendingLine text="מתמלל…" />
                 ) : (
+                  <>
+                  {session?.transcriptSource === "fallback" && (
+                    // Never pass the sample off as the real conversation.
+                    <div
+                      role="status"
+                      className="mb-4 flex items-start gap-2 rounded-xl border border-warning-border bg-warning p-3 text-sm text-warning-foreground"
+                    >
+                      <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                      <span>
+                        <strong>התמלול החי לא זמין כרגע — מוצג תמלול לדוגמה, לא השיחה שהוקלטה.</strong>{" "}
+                        המשימות שלהלן חולצו מהתמלול לדוגמה.
+                      </span>
+                    </div>
+                  )}
                   <TranscriptView
                     transcript={session?.transcript ?? previous?.transcript ?? []}
                     providerName={providerName}
                     clientName={clientName}
                   />
+                  </>
                 )}
               </CardContent>
             </Card>
