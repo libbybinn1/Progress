@@ -235,7 +235,9 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: STORE_KEY,
-      version: 1,
+      // v2: more demo clients. Any older persisted state is replaced by the fresh seed.
+      version: 2,
+      migrate: () => seed(),
       // On the server (prerender) use a no-op storage; Node 22+ exposes a half-working global localStorage.
       storage: createJSONStorage(() => (typeof window === 'undefined' ? noopStorage : window.localStorage)),
       // Persist data only, never actions.

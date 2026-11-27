@@ -31,6 +31,12 @@ _Last updated: 2026-11-27 — Dev A (integrator). All demo slices built by paral
 
 ### `src/data/mockData.ts`
 `provider` (נועה ברק), `serviceTemplate` (3 quota types, 4 stages), `clients` (`c-1` סטודיו לונה / דנה לוי, token `luna-2026`), `contracts` (`ct-1`: ₪12,000, quotas in_person 4 / video 6 / consult_hours 10), `stages` (`st-1` completed, `st-2` active, `st-3`/`st-4` upcoming), `plannedMeetings` (`pm-1`…`pm-8`, 2 per stage; **`pm-4` "הצגת מודל התמחור" (video, st-2) is the one to record live**), `meetings` (`mt-1`…`mt-3`), `tasks` (`t-1`…`t-4`, no open blocker), `usageEvents` (seed: in_person 2/4, video 1/6, hours 6/10), `reminderRules` (`r-1`…`r-4`), `swapRequests` (empty), `initialData`.
+- **Extra demo clients (v2 seed):**
+  - `c-2` קפה גליל בוטיק (`galil-2026`, hours at 85%, amber)
+  - `c-3` טק-סולושנס (`techsol-2026`, just started)
+  - `c-4` סטודיו נשימה (`neshima-2026`, stage 2 **blocked** by `t-42`)
+  - All stay below every reminder threshold, so nothing fires on load or reset, and `c-1` stays first for the demo.
+  - The persisted store is now `version: 2`, with `migrate` → fresh seed, so old localStorage is replaced automatically.
 
 ### `src/store/useAppStore.ts` — `useAppStore`, `STORE_KEY`, `newId(prefix)`, types `AppData` / `AppState` / `AppActions`
 Actions: `resetStore`, `setTemplate`, `addClient`, `upsertContract`, `updateContract`, `createStagesFromTemplate`, `addCustomStage(contractId, title, afterOrder?)`, `setStageStatus`, `addPlannedMeeting`, `setPlannedMeetingDone`, `addMeeting`, `updateMeeting`, `addUsageEvents([...])`, `addTasks([...])`, `setTaskStatus`, `requestSwap`, `approveSwap(id, 'provider'|'client')`, `rejectSwap`.

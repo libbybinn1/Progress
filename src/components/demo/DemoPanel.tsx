@@ -3,7 +3,7 @@
 
 import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronUp, ExternalLink, FlaskConical, Gauge, Mic, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { useAppStore } from "@/store/useAppStore";
@@ -27,7 +27,9 @@ const PERCENT_89 = 89.9;
 const QUOTAS_100: QuotaKey[] = ["consult_hours"];
 
 function DemoPanelInner() {
-  const [open, setOpen] = useState(true);
+  // DECISION: open on the dashboard, collapsed elsewhere (it covered the meters on the meeting page).
+  const pathname = usePathname();
+  const [open, setOpen] = useState(() => pathname === "/provider");
   // Rendered only on the client (useSearchParams bails out of prerendering to the Suspense boundary).
   // Server snapshot false → no hydration mismatch in `next dev` (where this renders on the server).
   const storedFallback = useSyncExternalStore(subscribeDemoMode, isDemoFallbackOn, () => false);
