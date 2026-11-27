@@ -7,7 +7,7 @@ All UI labels are quoted in exact Hebrew from the code. Where the code differs f
 
 ## 0. Before going on stage (T-15 min)
 
-- [ ] **Run it:** `npm run build && npm start` (http://localhost:3000), or open the Vercel URL. Test the exact URL you will present.
+- [ ] **Run it:** `npm run build && npm run demo` (http://localhost:3000). `demo` adds `--use-system-ca`, which the AudioCodes network needs for live Azure calls, or open the Vercel URL. Test the exact URL you will present.
 - [ ] **Keys:** `.env.local` has `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT=gpt-4o`, `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`. Without keys, set `DEMO_FALLBACK=1`, or flip the **"מצב גיבוי (DEMO_FALLBACK)"** switch in the demo panel.
 - [ ] **Corporate proxy blocks Azure** (TLS interception): start the server with `NODE_OPTIONS=--use-system-ca` (Node >= 22.15). If Azure is still unreachable, use fallback mode. The AI badge will then read **"מקור: מטמון"** instead of **"מקור: AI חי"**, and that is fine.
 - [ ] **Windows:** L = `/provider?demo=1`, R = `/portal/luna-2026`. **Same browser, same profile**, because the two windows sync through localStorage and the `storage` event. Incognito or a second profile will not sync.

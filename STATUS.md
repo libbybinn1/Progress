@@ -110,13 +110,17 @@ Demo docs: `docs/DEMO-RUNBOOK.md` (presenter script, panic buttons), `docs/pitch
 - The 100% button and Renew affect consult hours only. Renew re-buys the whole package, by design.
 
 Open:
-- The live Azure paths are untested, because there are no keys.
+- **Azure OpenAI is live (2026-11-27):** resource `contractpulse-openai-atara`, deployment `gpt-4o`, key in `.env.local` (gitignored).
+  - `/api/parse-contract` on `fixtures/contract-he.pdf` → `source: live`, ₪9,500 / 3 in-person / 5 video, **consult_hours null** (correct), availability and scope correct, about 3.5s.
+  - `/api/extract-tasks` on the demo transcript → `source: live`, the same 2 tasks, blocking flag correct.
+  - **On the corporate network, start with `npm run demo` (prod) or `npm run dev:corp`.** These add `--use-system-ca`; without it Azure calls fail silently and the routes serve fixtures.
+- **Azure Speech is not set up yet** (separate resource). `/api/transcribe` serves the fixture transcript.
 - The pitch judge line claims scope detection the demo doesn't show (team decision).
 - Two edge cases are documented in the runbook: a WebRTC reconnect mid-recording loses the client's audio, and near-simultaneous writes in both tabs mean the last writer wins.
 
 ## Blocked / missing
 - **GitHub remote:** `gh` was not authenticated on the lead machine, so the private repo `scopeguard` is not created or pushed yet.
-- **No Azure keys yet:** every AI/Speech route runs on fixtures until `.env.local` is filled in. The live Hebrew transcription (he-IL fast transcription + diarization, webm/opus input) is untested.
+- **Azure Speech:** not set up yet. Live Hebrew transcription (he-IL fast transcription with diarization, webm/opus input) is untested.
 - **Corporate network:** TLS interception breaks Node HTTPS (e.g. `npx shadcn add`). Workaround: `NODE_OPTIONS=--use-system-ca` (Node ≥ 22.15).
 
 ## Requests (to Dev A)

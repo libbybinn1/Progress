@@ -8,7 +8,8 @@ Hackathon demo — Hebrew/RTL contract-scope manager for service providers and t
 ```bash
 npm install
 cp .env.example .env.local   # fill in Azure keys, or set DEMO_FALLBACK=1
-npm run dev                  # http://localhost:3000 → /provider
+npm run dev                  # http://localhost:3000 (landing page)
+npm run build && npm run demo   # production build; on the corporate network use demo / dev:corp (adds --use-system-ca)
 npm run build                # must pass before every merge
 ```
 
