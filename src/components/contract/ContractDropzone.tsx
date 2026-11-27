@@ -49,18 +49,18 @@ export function ContractDropzone({
           if (!disabled) take(e.dataTransfer.files?.[0]);
         }}
         className={cn(
-          "w-full rounded-xl border-2 border-dashed bg-white px-4 py-10 text-center shadow-sm transition-all sm:p-12",
-          "border-indigo-300 hover:border-indigo-500 hover:bg-indigo-50/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+          "w-full rounded-xl border-2 border-dashed bg-slate-50/50 px-4 py-8 text-center transition-all sm:py-10",
+          "border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
           dragOver && "border-indigo-500 bg-indigo-50/60",
           disabled && "pointer-events-none opacity-50",
         )}
       >
-        <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600">
-          <FileUp className="size-7" aria-hidden />
+        <span className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+          <FileUp className="size-5" aria-hidden />
         </span>
         <span className="mb-1 block text-base font-bold text-slate-900">גררי לכאן את קובץ החוזה או לחצי לבחירה</span>
         <span className="mb-4 block text-sm text-slate-500">
-          <bdi>PDF</bdi> או קובץ טקסט — ה-<bdi>AI</bdi> ימלא את התבנית מתוך החוזה
+          <bdi>PDF</bdi> או קובץ טקסט
         </span>
         <span className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm">
           <Sparkles className="size-4" aria-hidden />

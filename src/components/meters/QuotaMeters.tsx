@@ -4,7 +4,7 @@
 // Shared by provider screens and the client portal. NEVER shows price or hourly rate
 // (safe for audience="client").
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Clock, UserRound, Video } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/useAppStore";
@@ -14,6 +14,11 @@ export interface QuotaMetersProps {
   contractId: string;
   audience: "provider" | "client";
   compact?: boolean;
+  /**
+   * "cards" (default): one meter card per quota. "bars": calm rows — label · "נשארו X" · thin bar —
+   * meant to sit inside ONE parent card (the client portal). `compact` is ignored for "bars".
+   */
+  variant?: "cards" | "bars";
 }
 
 type Level = "ok" | "warn" | "high" | "maxed" | "unset";
@@ -166,7 +171,58 @@ function Meter({ q, audience, compact }: { q: QuotaSummary; audience: QuotaMeter
   );
 }
 
-export function QuotaMeters({ contractId, audience, compact = false }: QuotaMetersProps) {
+/** One calm row: label and "נשארו X" on one line, a thin bar under it. No icons, no chips. */
+function BarRow({ q }: { q: QuotaSummary }) {
+  const percent = q.total === null ? null : q.total > 0 ? (q.percent ?? 0) : q.used > 0 ? 100 : 0;
+  const level = levelOf(percent, q.total);
+  // DECISION: the bar shows what is LEFT (like a fuel gauge), matching the "נשארו X" label beside it.
+  const width = percent === null ? 0 : 100 - Math.min(100, Math.max(0, percent));
+  const unit = unitLabel(q.unit);
+  const over = q.remaining !== null && q.remaining < 0 ? -q.remaining : 0;
+  // DECISION: calm by default — indigo until 90%, amber at 90%+, rose only when maxed / over.
+  const bar = level === "maxed" ? "bg-rose-500" : level === "high" ? "bg-amber-500" : "bg-indigo-500";
+
+  let right: ReactNode;
+  if (q.total === null) right = <span className="text-slate-400">לא הוגדר</span>;
+  else if (over > 0)
+    right = (
+      <span className="font-semibold text-rose-700">
+        חריגה של {fmt(over, q.unit)} {unit}
+      </span>
+    );
+  else if (level === "maxed") right = <span className="font-semibold text-rose-700">נוצלה במלואה</span>;
+  else
+    right = (
+      <span className="text-slate-600">
+        נשארו <span className="font-bold tabular-nums text-slate-900">{fmt(q.remaining ?? 0, q.unit)}</span>
+        <span className="text-slate-400"> מתוך {fmt(q.total, q.unit)}</span>
+      </span>
+    );
+
+  return (
+    <li>
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="font-medium text-slate-800">{q.labelHe}</span>
+        <span className="shrink-0 tabular-nums">{right}</span>
+      </div>
+      <div
+        className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
+        role="progressbar"
+        aria-label={`${q.labelHe} — נשאר`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(width)}
+      >
+        <div
+          className={cn("h-full rounded-full transition-[width,background-color] duration-700 ease-out", bar)}
+          style={{ width: `${width}%` }}
+        />
+      </div>
+    </li>
+  );
+}
+
+export function QuotaMeters({ contractId, audience, compact = false, variant = "cards" }: QuotaMetersProps) {
   // DECISION: `useShallow(selectQuotaSummary)` would loop forever — every row is a fresh object, and
   // shallow compares array items by identity. Select a primitive (JSON) snapshot instead and parse it.
   const json = useAppStore((s) => JSON.stringify(selectQuotaSummary(s, contractId)));
@@ -174,6 +230,16 @@ export function QuotaMeters({ contractId, audience, compact = false }: QuotaMete
 
   if (summary.length === 0) {
     return <p className="text-sm text-muted-foreground">לא הוגדרו סוגי מכסות.</p>;
+  }
+
+  if (variant === "bars") {
+    return (
+      <ul className="space-y-4">
+        {summary.map((q) => (
+          <BarRow key={q.key} q={q} />
+        ))}
+      </ul>
+    );
   }
 
   return (

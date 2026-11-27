@@ -1,50 +1,37 @@
 "use client";
 
-// Presentation-only helpers for the meeting screen: the 3-step "what will happen" strip,
+// Presentation-only helpers for the meeting screen: the small 3-step strip,
 // the video "send the portal link" tip, and the end-of-meeting summary. No recording/usage logic here.
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check, CircleCheck, Copy, ExternalLink, Lock, Send } from "lucide-react";
+import { ArrowRight, Check, CircleCheck, Copy, ExternalLink, Lock } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const STEPS = [
-  { title: "מתחילים", hint: "לוחצים על כפתור ההתחלה" },
-  { title: "הזמן נספר אוטומטית", hint: "משך הפגישה נכנס לניצול" },
-  { title: "תמלול ומשימות ללקוח", hint: "נוספות לפורטל, תחת הפגישה" },
-] as const;
+const STEPS = ["מתחילים", "הזמן נספר אוטומטית", "תמלול ומשימות ללקוח"] as const;
 
 /** current: 0 before start, 1 while recording, 2 while transcribing/extracting, 3 when everything is done. */
 export function MeetingSteps({ current }: { current: 0 | 1 | 2 | 3 }) {
   return (
-    <ol className="grid grid-cols-3 gap-2" aria-label="מה יקרה בפגישה">
-      {STEPS.map((s, i) => {
+    <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-label="מה יקרה בפגישה">
+      {STEPS.map((title, i) => {
         const done = i < current;
         const now = i === current;
         return (
-          <li
-            key={s.title}
-            aria-current={now ? "step" : undefined}
-            className={cn(
-              "flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-center transition-colors duration-500 sm:flex-row sm:items-start sm:gap-3 sm:px-3 sm:text-start",
-              done && "border-emerald-200 bg-emerald-50/60",
-              now && "border-indigo-300 bg-indigo-50 ring-2 ring-indigo-100",
-              !done && !now && "border-slate-200 bg-white",
-            )}
-          >
+          <li key={title} aria-current={now ? "step" : undefined} className="flex items-center gap-2">
+            {i > 0 && <span className="h-px w-4 bg-slate-200 sm:w-6" aria-hidden />}
             <span
               aria-hidden
               className={cn(
-                "grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold",
+                "grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold transition-colors duration-500",
                 done ? "bg-emerald-500 text-white" : now ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-500",
               )}
             >
-              {done ? <Check className="size-4" strokeWidth={3} /> : i + 1}
+              {done ? <Check className="size-3" strokeWidth={3} /> : i + 1}
             </span>
-            <span className="min-w-0">
-              <span className={cn("block text-xs font-bold sm:text-sm", now ? "text-indigo-900" : "text-slate-800")}>{s.title}</span>
-              <span className="hidden text-xs text-muted-foreground sm:block">{s.hint}</span>
+            <span className={cn(now ? "font-semibold text-indigo-800" : done ? "text-slate-600" : "text-muted-foreground")}>
+              {title}
             </span>
           </li>
         );
@@ -69,78 +56,73 @@ export function PortalLinkTip({ portalToken }: { portalToken: string }) {
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-sky-200 bg-sky-50 p-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="flex items-start gap-2 text-sm text-sky-900">
-        <Send className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <span>
-          שלחי ללקוח את הקישור לפורטל — הוא יצטרף מכרטיס &apos;פגישת וידאו&apos;.
-        </span>
-      </p>
-      <div className="flex shrink-0 gap-2">
-        <Button size="sm" variant="outline" className="bg-white" onClick={() => void copy()}>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
+      <span>הלקוח מצטרף מהפורטל שלו, מכרטיס &apos;פגישת וידאו&apos;.</span>
+      <span className="flex gap-1">
+        <Button size="sm" variant="ghost" className="text-indigo-700" onClick={() => void copy()}>
           {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
           {copied ? "הועתק" : "העתקת הקישור"}
         </Button>
-        <a href={path} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "ghost" })}>
+        <a href={path} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "ghost", className: "text-indigo-700" })}>
           <ExternalLink aria-hidden /> פתיחת הפורטל
         </a>
-      </div>
+      </span>
     </div>
   );
 }
 
-/** Shown once the meeting is saved, transcribed and its tasks were added. */
+/** Shown once the meeting is saved and transcribed. */
 export function MeetingSummary({
   clientId,
   durationText,
   usageText,
   taskCount,
+  suggestedCount = 0,
   blocking,
 }: {
   clientId: string;
   durationText: React.ReactNode;
   usageText: string;
   taskCount: number;
+  /** Sample-transcript tasks still waiting for the provider to add them. */
+  suggestedCount?: number;
   blocking: boolean;
 }) {
+  const tasksLine =
+    suggestedCount > 0
+      ? `${suggestedCount === 1 ? "משימה אחת מוצעת" : `${suggestedCount} משימות מוצעות`} — ממתינות לאישורך למטה`
+      : taskCount === 0
+        ? "לא זוהו משימות ללקוח"
+        : taskCount === 1
+          ? "משימה אחת נוספה לפורטל הלקוח"
+          : `${taskCount} משימות נוספו לפורטל הלקוח`;
+
   return (
-    <div className="space-y-4 rounded-2xl border border-emerald-200 bg-gradient-to-b from-emerald-50 to-white p-5 shadow-sm animate-in fade-in duration-500">
+    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm animate-in fade-in duration-500 sm:p-6">
       <div className="flex items-start gap-3">
-        <CircleCheck className="size-8 shrink-0 text-emerald-600" aria-hidden />
+        <CircleCheck className="size-7 shrink-0 text-emerald-600" aria-hidden />
         <div className="space-y-1">
-          <h2 className="text-xl font-extrabold text-slate-900">הפגישה נשמרה בתיק הלקוח</h2>
-          <p className="text-sm text-slate-600">הכול עודכן אוטומטית. אין צורך לעשות שום דבר נוסף.</p>
+          <h2 className="text-xl font-extrabold text-slate-900">הפגישה נשמרה</h2>
+          <p className="text-sm text-slate-600">
+            {durationText} · {usageText}
+          </p>
+          <p className="text-sm text-slate-600">{tasksLine}</p>
+          {blocking && (
+            <p className="flex items-center gap-1.5 text-sm font-medium text-amber-800">
+              <Lock className="size-3.5 shrink-0" aria-hidden />
+              יש משימה חוסמת — השלב ממתין עכשיו ללקוח
+            </p>
+          )}
         </div>
       </div>
-      <ul className="space-y-2 text-sm text-slate-800">
-        <li className="flex items-start gap-2">
-          <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
-          <span>
-            משך הפגישה: {durationText} · {usageText}
-          </span>
-        </li>
-        <li className="flex items-start gap-2">
-          <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
-          <span>התמלול נשמר — אפשר לחזור אליו בכל רגע</span>
-        </li>
-        <li className="flex items-start gap-2">
-          <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
-          <span>
-            {taskCount === 0
-              ? "לא זוהו משימות ללקוח בפגישה הזו"
-              : taskCount === 1
-                ? "משימה אחת נוספה לפורטל הלקוח"
-                : `${taskCount} משימות נוספו לפורטל הלקוח`}
-          </span>
-        </li>
-        {blocking && (
-          <li className="flex items-start gap-2 font-medium text-amber-800">
-            <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <span>יש משימה חוסמת — השלב ממתין עכשיו ללקוח</span>
-          </li>
-        )}
-      </ul>
-      <Link href={`/provider/clients/${clientId}`} className={buttonVariants({ size: "lg", className: "h-11 w-full px-6 text-base sm:w-auto" })}>
+      <Link
+        href={`/provider/clients/${clientId}`}
+        className={buttonVariants({
+          size: "lg",
+          variant: suggestedCount > 0 ? "outline" : "default",
+          className: "h-11 w-full px-6 text-base sm:w-auto",
+        })}
+      >
         <ArrowRight aria-hidden />
         חזרה לתיק הלקוח
       </Link>

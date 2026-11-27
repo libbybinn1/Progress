@@ -4,7 +4,7 @@
 // per quota type, by count ("כשנשארו X") or by percent ("כשניצל X%").
 // Semantics (STATUS DECISIONs): count → fires when remaining ≤ X; percent → fires when used % ≥ X.
 import { useId, useState } from "react";
-import { Bell, Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { newId, useAppStore } from "@/store/useAppStore";
@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { describeReminderRule, formatAmount, QUOTA_LABEL_FALLBACK } from "./labels";
+import { RowMenu } from "./RowMenu";
 
 type Draft = Omit<ReminderRule, "id" | "threshold"> & { threshold: string };
 
@@ -66,7 +67,7 @@ function RuleForm({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3">
+    <form onSubmit={submit} className="my-2 space-y-3 rounded-xl bg-slate-50 p-3">
       <div className="space-y-1.5">
         <Label>על איזה סוג שירות?</Label>
         <Select items={quotaItems} value={d.quota} onValueChange={(v) => v && setD({ ...d, quota: v as QuotaKey })}>
@@ -176,37 +177,21 @@ function RuleRow({ rule, index, onSave, onDelete }: { rule: ReminderRule; index:
   }
 
   return (
-    <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600" aria-hidden>
-        <Bell className="size-4" />
-      </span>
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-          <span>
-            כלל {index} · {rule.kind === "percent" ? "לפי אחוז" : "לפי מספר"}
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-emerald-200">
-            <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden /> פעיל
-          </span>
-        </div>
-        <p className="font-medium text-slate-900">{describeReminderRule(rule, q.label, q.unit)}</p>
-        <p className="text-xs text-slate-600">נשלחת ללקוח תזכורת: ״{rule.messageHe}״</p>
+    <li className="flex items-start gap-3 py-3">
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="font-medium text-slate-900">
+          <span className="sr-only">כלל {index}: </span>
+          {describeReminderRule(rule, q.label, q.unit)}
+        </p>
+        <p className="text-xs text-muted-foreground">״{rule.messageHe}״</p>
       </div>
-      <div className="flex shrink-0 gap-0.5">
-        <Button size="icon-sm" variant="ghost" aria-label="עריכת הכלל" title="עריכה" onClick={() => setEditing(true)}>
-          <Pencil aria-hidden />
-        </Button>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-          aria-label="מחיקת הכלל"
-          title="מחיקה"
-          onClick={() => setConfirming(true)}
-        >
-          <Trash2 aria-hidden />
-        </Button>
-      </div>
+      <RowMenu
+        label={`פעולות לכלל ${index}`}
+        items={[
+          { label: "עריכה", icon: Pencil, onSelect: () => setEditing(true) },
+          { label: "מחיקה", icon: Trash2, danger: true, onSelect: () => setConfirming(true) },
+        ]}
+      />
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -228,16 +213,16 @@ export function ReminderRulesEditor() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-bold">תזכורות ללקוח — את קובעת מתי</CardTitle>
-        <CardDescription>לכל סוג שירות, לפי מספר או לפי אחוז. הכללים חלים על כל הלקוחות שלך.</CardDescription>
+        <CardTitle className="text-base font-bold">תזכורות ללקוח</CardTitle>
+        <CardDescription>את קובעת מתי הלקוח מקבל תזכורת. הכללים חלים על כל הלקוחות שלך.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-2">
         {rules.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-slate-200 px-3 py-3 text-sm text-muted-foreground">
+          <p className="py-2 text-sm text-muted-foreground">
             אין כללים. הלקוח לא יקבל תזכורות עד שתוסיפי כלל.
           </p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="divide-y divide-slate-100">
             {rules.map((r, i) => (
               <RuleRow
                 key={r.id}

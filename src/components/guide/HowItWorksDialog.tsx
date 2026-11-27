@@ -46,12 +46,13 @@ export function HowItWorksDialog() {
         render={
           <button
             type="button"
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-secondary hover:text-primary"
+            title="איך זה עובד?"
+            className="grid size-9 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-primary"
           />
         }
       >
-        <CircleHelp className="size-4" aria-hidden />
-        <span className="max-sm:sr-only">איך זה עובד?</span>
+        <CircleHelp className="size-[18px]" aria-hidden />
+        <span className="sr-only">איך זה עובד?</span>
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>

@@ -1,9 +1,10 @@
 "use client";
 
-// Tab 1 — the client hub (spec p.6–7, demo steps 3–7): milestone strip + next step, then one card per stage.
+// Tab 1 — the client hub (spec p.6–7, demo steps 3–7): the single "הצעד הבא" action, then a vertical stage list
+// (only the current stage expanded), then a quiet "add stage" link.
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Mic, Pause, Plus, Video } from "lucide-react";
+import { Mic, Plus, Video } from "lucide-react";
 import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "@/store/useAppStore";
@@ -44,14 +45,18 @@ function AddCustomStageForm({ contractId }: { contractId: string }) {
 
   if (!open) {
     return (
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        <Plus aria-hidden /> הוספת שלב ללקוח זה
-      </Button>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-sm font-medium text-slate-500 hover:text-indigo-700 hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <Plus className="size-3.5" aria-hidden /> הוספת שלב ללקוח זה
+      </button>
     );
   }
 
   return (
-    <Card size="sm" className="border-indigo-200">
+    <Card size="sm">
       <CardContent>
         <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1 space-y-1.5">
@@ -95,15 +100,8 @@ function AddCustomStageForm({ contractId }: { contractId: string }) {
   );
 }
 
-const STATUS_TEXT: Record<Stage["status"], string> = {
-  completed: "הושלם",
-  active: "עכשיו בעבודה",
-  blocked_by_client: "ממתין ללקוח",
-  upcoming: "בהמשך",
-};
-
-/** Compact milestone strip + the single next action for the current stage. */
-function RoadmapHeader({ stages }: { stages: Stage[] }) {
+/** The single primary call to action of the client file: the next meeting, or what the client owes. */
+function NextStep({ stages }: { stages: Stage[] }) {
   const current = stages.find((st) => st.status === "blocked_by_client" || st.status === "active");
   const nextMeeting = useAppStore((s) =>
     current ? selectPlannedMeetingsForStage(s, current.id).find((p) => !p.done) : undefined,
@@ -114,82 +112,54 @@ function RoadmapHeader({ stages }: { stages: Stage[] }) {
       : undefined,
   );
 
-  return (
-    <Card size="sm">
-      <CardContent className="space-y-4">
-        <ol className="flex flex-wrap gap-2" aria-label="מפת השלבים">
-          {stages.map((st, i) => {
-            const isCurrent = st.id === current?.id;
-            return (
-              <li key={st.id}>
-                <a
-                  href={`#stage-${st.id}`}
-                  className={cn(
-                    "flex items-center gap-2 rounded-full border py-1 ps-1 pe-3 text-xs transition-colors hover:bg-slate-50",
-                    st.status === "completed" && "border-emerald-200 text-emerald-800",
-                    st.status === "active" && "border-indigo-300 bg-indigo-50 font-bold text-indigo-800",
-                    st.status === "blocked_by_client" && "border-amber-300 bg-amber-50 font-bold text-amber-900",
-                    st.status === "upcoming" && "border-slate-200 text-slate-500",
-                  )}
-                  aria-current={isCurrent ? "step" : undefined}
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "grid size-6 place-items-center rounded-full text-[11px] font-bold",
-                      st.status === "completed" && "bg-emerald-500 text-white",
-                      st.status === "active" && "bg-indigo-600 text-white",
-                      st.status === "blocked_by_client" && "bg-amber-500 text-white",
-                      st.status === "upcoming" && "bg-slate-200 text-slate-600",
-                    )}
-                  >
-                    {st.status === "completed" ? (
-                      <Check className="size-3.5" strokeWidth={3} />
-                    ) : st.status === "blocked_by_client" ? (
-                      <Pause className="size-3 fill-current" strokeWidth={0} />
-                    ) : (
-                      i + 1
-                    )}
-                  </span>
-                  <span>{st.title}</span>
-                  <span className="sr-only">— {STATUS_TEXT[st.status]}</span>
-                </a>
-              </li>
-            );
-          })}
-        </ol>
+  if (!current) {
+    const allDone = stages.length > 0 && stages.every((st) => st.status === "completed");
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+        <p className="text-xs font-semibold text-slate-500">הצעד הבא</p>
+        <p className="mt-1 text-sm text-slate-800">
+          {allDone ? "כל השלבים הושלמו." : "אין שלב פעיל. אפשר להתחיל את השלב הבא מהרשימה."}
+        </p>
+      </div>
+    );
+  }
 
-        {current && (
-          <div
-            className={cn(
-              "flex flex-col gap-3 rounded-xl p-3 sm:flex-row sm:items-center sm:justify-between",
-              blocker ? "bg-amber-50 ring-1 ring-amber-200" : "bg-indigo-50 ring-1 ring-indigo-100",
-            )}
-          >
-            <div className="space-y-0.5">
-              <p className={cn("text-xs font-bold", blocker ? "text-amber-800" : "text-indigo-700")}>הצעד הבא</p>
-              {blocker ? (
-                <p className="text-sm text-slate-800">
-                  ממתינים ללקוח שישלים: <strong>{blocker.title}</strong>
-                </p>
-              ) : nextMeeting ? (
-                <p className="text-sm text-slate-800">
-                  <strong>{nextMeeting.title}</strong> · {MODE_META[nextMeeting.mode].label} · שלב &quot;{current.title}&quot;
-                </p>
-              ) : (
-                <p className="text-sm text-slate-800">כל הפגישות בשלב התקיימו. אפשר לסיים את השלב או להוסיף פגישה.</p>
-              )}
-            </div>
-            {nextMeeting && !blocker && (
-              <Button size="lg" className="h-11 px-5 text-base" nativeButton={false} render={<Link href={`/provider/meeting/${nextMeeting.id}`} />}>
-                {nextMeeting.mode === "video" ? <Video aria-hidden /> : <Mic aria-hidden />}
-                {START_LABEL[nextMeeting.mode]}
-              </Button>
-            )}
-          </div>
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-4 rounded-2xl border px-5 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between",
+        blocker ? "border-amber-200 bg-amber-50/70" : "border-indigo-100 bg-indigo-50/60",
+      )}
+    >
+      <div className="min-w-0 space-y-1">
+        <p className={cn("text-xs font-semibold", blocker ? "text-amber-800" : "text-indigo-700")}>הצעד הבא</p>
+        {blocker ? (
+          <p className="text-base text-slate-900">
+            ממתינים ללקוח: <strong>{blocker.title}</strong>
+          </p>
+        ) : nextMeeting ? (
+          <>
+            <p className="text-lg font-bold text-slate-900">{nextMeeting.title}</p>
+            <p className="text-sm text-muted-foreground">
+              {MODE_META[nextMeeting.mode].label} · שלב &quot;{current.title}&quot;
+            </p>
+          </>
+        ) : (
+          <p className="text-base text-slate-900">כל הפגישות בשלב התקיימו — אפשר לסיים את השלב או להוסיף פגישה.</p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+      {nextMeeting && !blocker && (
+        <Button
+          size="lg"
+          className="h-11 shrink-0 px-5 text-base"
+          nativeButton={false}
+          render={<Link href={`/provider/meeting/${nextMeeting.id}`} />}
+        >
+          {nextMeeting.mode === "video" ? <Video aria-hidden /> : <Mic aria-hidden />}
+          {START_LABEL[nextMeeting.mode]}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -199,23 +169,28 @@ export function StagesTab({ contractId }: { contractId: string }) {
   const firstUpcomingId = stages.find((st) => st.status === "upcoming")?.id;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {stages.length === 0 ? (
         <p className="text-sm text-muted-foreground">אין עדיין שלבים בחוזה זה.</p>
       ) : (
         <>
-          <RoadmapHeader stages={stages} />
-          <ol className="relative space-y-5 border-s-2 border-slate-200 ps-6">
-            {stages.map((st, i) => (
-              <StageCard
-                key={st.id}
-                stage={st}
-                index={i + 1}
-                nextStage={stages[i + 1]}
-                isFirstUpcoming={st.id === firstUpcomingId}
-              />
-            ))}
-          </ol>
+          <NextStep stages={stages} />
+          <section aria-labelledby="stages-heading" className="space-y-2">
+            <h2 id="stages-heading" className="text-sm font-semibold text-slate-500">
+              שלבי התהליך
+            </h2>
+            <ol className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-sm">
+              {stages.map((st, i) => (
+                <StageCard
+                  key={st.id}
+                  stage={st}
+                  index={i + 1}
+                  nextStage={stages[i + 1]}
+                  isFirstUpcoming={st.id === firstUpcomingId}
+                />
+              ))}
+            </ol>
+          </section>
         </>
       )}
       <AddCustomStageForm contractId={contractId} />

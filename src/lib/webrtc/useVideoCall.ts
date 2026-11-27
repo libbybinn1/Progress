@@ -202,7 +202,10 @@ class CallEngine {
       case 'leave':
         if (msg.from !== this.remotePeerId) return;
         this.resetPc();
-        this.emit({ status: 'waiting' });
+        // DECISION (integrator): when the provider ends the meeting, the client's call ends too
+        // (camera/mic released, "השיחה הסתיימה") instead of hanging in "ממתין לצד השני…".
+        // When the client leaves, the provider keeps waiting so the client can rejoin.
+        this.emit({ status: this.role === 'client' ? 'ended' : 'waiting' });
         return;
     }
   }
@@ -339,6 +342,8 @@ async function addIce(pc: RTCPeerConnection, candidate: RTCIceCandidateInit): Pr
 }
 
 export function useVideoCall({ roomId, role }: UseVideoCallOptions): UseVideoCallResult {
+  // Filled after hangUp is defined; lets engine events end the call from inside start().
+  const hangUpRef = useRef<() => void>(() => {});
   const [status, setStatus] = useState<VideoCallStatus>('idle');
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
@@ -397,6 +402,11 @@ export function useVideoCall({ roomId, role }: UseVideoCallOptions): UseVideoCal
       const emit = (patch: EnginePatch) => {
         // Ignore late events from an engine that was hung up / replaced.
         if (engine !== null && engineRef.current !== engine) return;
+        if (patch.status === 'ended') {
+          // The other side ended the meeting: release camera/mic like a local hang-up.
+          queueMicrotask(() => hangUpRef.current());
+          return;
+        }
         if (patch.status !== undefined) setStatus(patch.status);
         if (patch.remoteStream !== undefined) setRemoteStream(patch.remoteStream);
         if (patch.error !== undefined) setError(patch.error);
@@ -420,6 +430,9 @@ export function useVideoCall({ roomId, role }: UseVideoCallOptions): UseVideoCal
     setLocalStream(null);
     setRemoteStream(null);
   }, [teardown]);
+  useEffect(() => {
+    hangUpRef.current = hangUp;
+  }, [hangUp]);
 
   const toggleMic = useCallback(() => {
     const tracks = localRef.current?.getAudioTracks() ?? [];

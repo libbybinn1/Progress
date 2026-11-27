@@ -7,7 +7,7 @@ import { ArrowLeft, Check, CircleCheck, FileText, Loader2, Rocket, Sparkles, Tri
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -38,9 +38,9 @@ type FieldKey = "price" | QuotaKey | "availability" | "scopeIncluded";
 const TOTAL_FIELDS = 6;
 
 const STEPS = [
-  { n: 1, title: "פרטי הלקוח", hint: "מי הלקוח ומי איש הקשר." },
-  { n: 2, title: "העלאת חוזה", hint: "מעלים את החוזה וה-AI קורא אותו." },
-  { n: 3, title: "בדיקה והשלמה", hint: "בודקים מה נמצא ומשלימים מה שחסר." },
+  { n: 1, title: "פרטי הלקוח" },
+  { n: 2, title: "העלאת חוזה" },
+  { n: 3, title: "בדיקה והשלמה" },
 ];
 
 const numStr = (n: number | null) => (n === null ? "" : String(n));
@@ -74,6 +74,8 @@ export function NewClientWizard() {
   const [form, setForm] = useState<Form | null>(null);
   const [triedSubmit, setTriedSubmit] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
+  // True when the file came from "השתמש בחוזה לדוגמה" — only changes the wording of the "live" banner.
+  const [fromSample, setFromSample] = useState(false);
 
   const detailsReady = name.trim() !== "" && contactName.trim() !== "";
 
@@ -117,6 +119,7 @@ export function NewClientWizard() {
 
   // Demo helper: load the bundled sample contract as if the presenter had picked the file.
   const loadDemoContract = async () => {
+    setFromSample(true);
     setDemoLoading(true);
     try {
       const res = await fetch("/demo/contract-he.pdf");
@@ -209,68 +212,67 @@ export function NewClientWizard() {
 
   return (
     <div className="space-y-6">
-      <ol className="grid grid-cols-3 gap-2" aria-label="שלבי יצירת לקוח">
-        {STEPS.map((st) => {
+      {/* Thin stepper: numbers + labels joined by a line. */}
+      <ol className="flex items-center gap-2" aria-label="שלבי יצירת לקוח">
+        {STEPS.map((st, i) => {
           const done = st.n < stepIndex;
           const current = st.n === stepIndex;
           return (
-            <li
-              key={st.n}
-              aria-current={current ? "step" : undefined}
-              className={cn(
-                "rounded-xl border px-2.5 py-2 sm:px-3",
-                current ? "border-indigo-400 bg-indigo-50" : done ? "border-emerald-200 bg-emerald-50" : "border-slate-200 bg-white",
+            <li key={st.n} aria-current={current ? "step" : undefined} className={cn("flex items-center gap-2", i < STEPS.length - 1 && "flex-1")}>
+              <span
+                className={cn(
+                  "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                  current ? "bg-indigo-600 text-white" : done ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-400",
+                )}
+              >
+                {done ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : st.n}
+              </span>
+              <span
+                className={cn(
+                  "whitespace-nowrap text-xs sm:text-sm",
+                  current ? "font-bold text-slate-900" : done ? "text-slate-600" : "text-slate-400",
+                )}
+              >
+                {st.title}
+              </span>
+              {i < STEPS.length - 1 && (
+                <span className={cn("h-px min-w-3 flex-1", done ? "bg-emerald-300" : "bg-slate-200")} aria-hidden />
               )}
-            >
-              <div className="flex items-center gap-2">
-                <span
-                  className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                    current ? "bg-indigo-600 text-white" : done ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600",
-                  )}
-                >
-                  {done ? <Check className="size-3.5" aria-hidden /> : st.n}
-                </span>
-                <span className={cn("text-xs font-bold sm:text-sm", current ? "text-indigo-900" : "text-slate-700")}>{st.title}</span>
-              </div>
-              <p className="mt-1 hidden text-xs text-slate-600 sm:block">{st.hint}</p>
             </li>
           );
         })}
       </ol>
-      <p className="text-sm text-slate-600 sm:hidden">{STEPS[stepIndex - 1].hint}</p>
 
       {/* Step 1 */}
       {phase === "details" && (
-        <Card className="rounded-xl">
-          <CardHeader>
-            <CardTitle>שלב 1 · פרטי הלקוח</CardTitle>
-            <CardDescription>שם העסק ואיש הקשר. הם יופיעו בתיק הלקוח ובפורטל שלו.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="client-name">שם העסק / הלקוח</Label>
-                <Input
-                  id="client-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder='לדוגמה: מאפיית השדה בע"מ'
-                  aria-invalid={(triedSubmit && !name.trim()) || undefined}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="client-contact">איש קשר</Label>
-                <Input
-                  id="client-contact"
-                  value={contactName}
-                  onChange={(e) => setContactName(e.target.value)}
-                  placeholder="לדוגמה: רון אלון"
-                  aria-invalid={(triedSubmit && !contactName.trim()) || undefined}
-                />
-              </div>
+        <Card className="rounded-2xl">
+          <CardContent className="space-y-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="client-name">שם העסק / הלקוח</Label>
+              <Input
+                id="client-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder='לדוגמה: מאפיית השדה בע"מ'
+                aria-invalid={(triedSubmit && !name.trim()) || undefined}
+              />
             </div>
-            <div className="flex justify-end">
+            <div className="space-y-1.5">
+              <Label htmlFor="client-contact">איש קשר</Label>
+              <Input
+                id="client-contact"
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                placeholder="לדוגמה: רון אלון"
+                aria-invalid={(triedSubmit && !contactName.trim()) || undefined}
+              />
+            </div>
+            {triedSubmit && !detailsReady && (
+              <p className="text-sm text-rose-600" role="alert">
+                יש למלא שם לקוח ואיש קשר
+              </p>
+            )}
+            <div className="flex justify-end pt-1">
               <Button
                 size="lg"
                 onClick={() => {
@@ -282,33 +284,31 @@ export function NewClientWizard() {
                   }
                 }}
               >
-                המשך להעלאת חוזה
+                המשך
                 <ArrowLeft />
               </Button>
             </div>
-            {triedSubmit && !detailsReady && (
-              <p className="text-end text-sm text-rose-600" role="alert">
-                יש למלא שם לקוח ואיש קשר
-              </p>
-            )}
           </CardContent>
         </Card>
       )}
 
       {/* Step 2 */}
       {phase === "upload" && (
-        <Card className="rounded-xl">
-          <CardHeader>
-            <CardTitle>שלב 2 · העלאת חוזה</CardTitle>
-            <CardDescription>
-              הלקוח: <bdi className="font-bold">{name}</bdi>. ה-<bdi>AI</bdi> קורא את החוזה ומחפש בו מחיר, מכסות, זמינות ותכולה.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <ContractDropzone onFile={upload} />
+        <Card className="rounded-2xl">
+          <CardContent className="space-y-4">
+            <p className="text-sm text-slate-600">
+              החוזה של <bdi className="font-semibold text-slate-900">{name}</bdi>. ה-<bdi>AI</bdi> ימצא בו מחיר, מכסות, זמינות
+              ותכולה.
+            </p>
+            <ContractDropzone
+              onFile={(f) => {
+                setFromSample(false);
+                upload(f);
+              }}
+            />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Button variant="ghost" onClick={() => setPhase("details")}>
-                חזרה לפרטי הלקוח
+                חזרה
               </Button>
               <Button variant="outline" onClick={loadDemoContract} disabled={demoLoading}>
                 <FileText />
@@ -320,9 +320,9 @@ export function NewClientWizard() {
       )}
 
       {phase === "parsing" && (
-        <Card className="rounded-xl" aria-live="polite">
+        <Card className="rounded-2xl" aria-live="polite">
           <CardContent className="flex flex-col items-center py-12 text-center text-indigo-600">
-            <Sparkles className="mb-3 size-10 animate-pulse" aria-hidden />
+            <Sparkles className="mb-3 size-8 animate-pulse" aria-hidden />
             <p className="text-base font-bold">
               ה-<bdi>AI</bdi> קורא את החוזה…
             </p>
@@ -334,113 +334,102 @@ export function NewClientWizard() {
         </Card>
       )}
 
-      {/* Step 3 */}
+      {/* Step 3 — a simple 2-column table: template field | what the contract says. */}
       {phase === "review" && form && (
-        <Card className="rounded-xl border-indigo-200">
-          <CardHeader>
-            <CardTitle>שלב 3 · בדיקה והשלמה</CardTitle>
-            <CardDescription className="flex flex-wrap items-center gap-1.5">
-              <FileText className="size-3.5" aria-hidden />
-              <bdi>{fileName}</bdi>
-              <span>· כל שדה ניתן לעריכה</span>
-            </CardDescription>
-          </CardHeader>
+        <Card className="rounded-2xl">
           <CardContent className="space-y-5">
-            {source === "fallback" ? (
-              <div className="flex items-center gap-2 rounded-xl border border-warning-border bg-warning px-3.5 py-2.5 text-sm font-bold text-warning-foreground">
-                <TriangleAlert className="size-5 shrink-0" aria-hidden />
-                תוצאה לדוגמה — לא מהקובץ שהועלה
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-bold text-emerald-700">
-                <Sparkles className="size-5 shrink-0" aria-hidden />
+            <div className="space-y-1.5">
+              {source === "fallback" ? (
+                <p className="flex items-center gap-2 text-sm font-semibold text-amber-800">
+                  <TriangleAlert className="size-4 shrink-0" aria-hidden />
+                  תוצאה לדוגמה — לא מהקובץ שהועלה
+                </p>
+              ) : (
+                <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
+                  <Sparkles className="size-4 shrink-0" aria-hidden />
+                  <span>
+                    ניתוח <bdi>AI</bdi> חי — {fromSample ? "מתוך החוזה לדוגמה" : "מתוך הקובץ שהועלה"}
+                  </span>
+                </p>
+              )}
+              <p className="flex flex-wrap items-center gap-1.5 text-sm text-slate-600">
+                <FileText className="size-3.5 text-slate-400" aria-hidden />
+                <bdi>{fileName}</bdi>
                 <span>
-                  ניתוח <bdi>AI</bdi> חי — מתוך הקובץ שהועלה
+                  · ה-<bdi>AI</bdi> מילא {filledByAi} מתוך {TOTAL_FIELDS} שדות
+                </span>
+                {missingCount > 0 && (
+                  <span className="font-semibold text-amber-700">
+                    · {missingCount === 1 ? "שדה אחד חסר" : `${missingCount} שדות חסרים`}
+                  </span>
+                )}
+                {missingCount === 0 && (
+                  <span className="inline-flex items-center gap-1 text-emerald-700">
+                    <CircleCheck className="size-3.5" aria-hidden />
+                    לא חסר דבר
+                  </span>
+                )}
+              </p>
+            </div>
+
+            <div>
+              <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 rounded-lg bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 sm:grid">
+                <span>שדה בתבנית</span>
+                <span>
+                  מה שה-<bdi>AI</bdi> מצא בחוזה
                 </span>
               </div>
-            )}
-
-            <div
-              className={cn(
-                "flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-bold",
-                missingCount === 0
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : "border-warning-border bg-warning text-warning-foreground",
-              )}
-            >
-              {missingCount === 0 ? (
-                <CircleCheck className="size-5 shrink-0" aria-hidden />
-              ) : (
-                <TriangleAlert className="size-5 shrink-0" aria-hidden />
-              )}
-              <span>
-                ה-<bdi>AI</bdi> מילא {filledByAi} מתוך {TOTAL_FIELDS} שדות.{" "}
-                {missingCount === 0
-                  ? "לא חסר דבר."
-                  : missingCount === 1
-                    ? "שדה אחד חסר — יש להשלים אותו."
-                    : `${missingCount} שדות חסרים — יש להשלים אותם.`}
-              </span>
-            </div>
-
-            <div className="hidden items-center gap-3 px-3 text-xs font-semibold text-slate-500 md:flex">
-              <span className="md:w-2/5">התבנית שלך</span>
-              <span className="w-4 shrink-0" />
-              <span className="flex-1">
-                מה שה-<bdi>AI</bdi> מצא בחוזה
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              <Field
-                id="price"
-                templateLabel="מחיר החבילה (₪)"
-                value={form.price}
-                onChange={(v) => setField("price", v)}
-                numeric
-                wasMissing={missing.has("price")}
-                invalid={triedSubmit && isEmpty("price")}
-              />
-              {QUOTA_KEYS.map((k) => (
+              <div className="divide-y divide-slate-100">
                 <Field
-                  key={k}
-                  id={`quota-${k}`}
-                  templateLabel={quotaLabel(k)}
-                  value={form.quotas[k]}
-                  onChange={(v) => setField(k, v)}
+                  id="price"
+                  templateLabel="מחיר החבילה (₪)"
+                  value={form.price}
+                  onChange={(v) => setField("price", v)}
                   numeric
-                  wasMissing={missing.has(k)}
-                  invalid={triedSubmit && isEmpty(k)}
+                  wasMissing={missing.has("price")}
+                  invalid={triedSubmit && isEmpty("price")}
                 />
-              ))}
-              <Field
-                id="availability"
-                templateLabel="זמינות"
-                value={form.availability}
-                onChange={(v) => setField("availability", v)}
-                wasMissing={missing.has("availability")}
-              />
-              <Field
-                id="scope-in"
-                templateLabel="כלול בשירות"
-                hint="פריט אחד בכל שורה"
-                multiline
-                value={form.scopeIncluded}
-                onChange={(v) => setField("scopeIncluded", v)}
-                wasMissing={missing.has("scopeIncluded")}
-              />
-              <Field
-                id="scope-out"
-                templateLabel="לא כלול בשירות (גבולות גזרה)"
-                hint="פריט אחד בכל שורה. שדה רשות."
-                multiline
-                tone="rose"
-                value={form.scopeExcluded}
-                onChange={(v) => setForm({ ...form, scopeExcluded: v })}
-              />
+                {QUOTA_KEYS.map((k) => (
+                  <Field
+                    key={k}
+                    id={`quota-${k}`}
+                    templateLabel={quotaLabel(k)}
+                    value={form.quotas[k]}
+                    onChange={(v) => setField(k, v)}
+                    numeric
+                    wasMissing={missing.has(k)}
+                    invalid={triedSubmit && isEmpty(k)}
+                  />
+                ))}
+                <Field
+                  id="availability"
+                  templateLabel="זמינות"
+                  value={form.availability}
+                  onChange={(v) => setField("availability", v)}
+                  wasMissing={missing.has("availability")}
+                />
+                <Field
+                  id="scope-in"
+                  templateLabel="כלול בשירות"
+                  hint="פריט אחד בכל שורה"
+                  multiline
+                  value={form.scopeIncluded}
+                  onChange={(v) => setField("scopeIncluded", v)}
+                  wasMissing={missing.has("scopeIncluded")}
+                />
+                <Field
+                  id="scope-out"
+                  templateLabel="לא כלול בשירות"
+                  hint="רשות · פריט אחד בכל שורה"
+                  multiline
+                  tone="rose"
+                  value={form.scopeExcluded}
+                  onChange={(v) => setForm({ ...form, scopeExcluded: v })}
+                />
+              </div>
             </div>
 
-            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
               <Button variant="ghost" onClick={reset}>
                 <Upload />
                 העלאת חוזה אחר
@@ -484,22 +473,21 @@ function Field({
   return (
     <div
       className={cn(
-        "flex flex-col gap-2 rounded-xl border p-3 transition-colors md:flex-row md:items-start md:gap-3",
-        stillMissing ? "border-warning-border bg-warning" : tone === "rose" ? "border-rose-200 bg-rose-50/70" : "border-slate-200 bg-white",
+        "grid gap-2 rounded-lg px-3 py-3 transition-colors sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-start sm:gap-4",
+        stillMissing ? "bg-amber-50" : "bg-white",
       )}
     >
-      <div className="md:w-2/5">
-        <Label htmlFor={id} className={stillMissing ? "text-warning-foreground" : "text-slate-800"}>
+      <div className="sm:pt-2">
+        <Label htmlFor={id} className={cn(stillMissing ? "text-amber-900" : tone === "rose" ? "text-rose-800" : "text-slate-800")}>
           {templateLabel}
         </Label>
-        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+        {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
       </div>
-      <ArrowLeft className="hidden size-4 shrink-0 text-slate-400 md:mt-2 md:block" aria-hidden />
-      <div className="min-w-0 flex-1 space-y-1.5">
+      <div className="min-w-0 space-y-1">
         {multiline ? (
           <Textarea
             id={id}
-            rows={4}
+            rows={3}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             aria-describedby={wasMissing ? `${id}-note` : undefined}
@@ -515,13 +503,13 @@ function Field({
             min={numeric ? 0 : undefined}
             aria-invalid={invalid || undefined}
             aria-describedby={wasMissing ? `${id}-note` : undefined}
-            className="bg-white"
+            className={cn("bg-white", stillMissing && "border-amber-300")}
           />
         )}
         {wasMissing && (
           <p
             id={`${id}-note`}
-            className={cn("flex items-center gap-1 text-xs font-semibold", stillMissing ? "text-warning-foreground" : "text-emerald-700")}
+            className={cn("flex items-center gap-1 text-xs font-semibold", stillMissing ? "text-amber-800" : "text-emerald-700")}
           >
             {stillMissing ? (
               <>

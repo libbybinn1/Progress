@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, LayoutDashboard } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 
 interface Crumb {
@@ -34,13 +34,13 @@ function useCrumbs(pathname: string): Crumb[] | null {
 
   if (section === "template") return [root, { label: "תבנית שירות" }];
   if (section === "clients" && id === "new") return [root, { label: "לקוח חדש" }];
-  if (clientId) return [root, { label: clientName ? `תיק לקוח: ${clientName}` : "תיק לקוח" }];
+  if (clientId) return [root, { label: clientName ?? "תיק לקוח" }];
   if (pmId) {
     const m = (meetingJson ? JSON.parse(meetingJson) : {}) as { title?: string; clientId?: string; clientName?: string };
     return [
       root,
-      ...(m.clientId ? [{ label: `תיק לקוח: ${m.clientName}`, href: `/provider/clients/${m.clientId}` }] : []),
-      { label: m.title ? `פגישה: ${m.title}` : "פגישה" },
+      ...(m.clientId ? [{ label: m.clientName ?? "תיק לקוח", href: `/provider/clients/${m.clientId}` }] : []),
+      { label: m.title ?? "פגישה" },
     ];
   }
   return null;
@@ -52,18 +52,17 @@ export function ProviderBreadcrumbs() {
   if (!crumbs) return null;
 
   return (
-    <nav aria-label="מיקום באתר" className="mb-3">
-      <ol className="flex flex-wrap items-center gap-1 text-sm text-slate-500">
+    <nav aria-label="מיקום באתר" className="mb-4">
+      <ol className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
         {crumbs.map((c, i) => (
           <li key={i} className="flex min-w-0 items-center gap-1">
-            {i > 0 && <ChevronLeft className="size-3.5 shrink-0 text-slate-400" aria-hidden />}
+            {i > 0 && <ChevronLeft className="size-3 shrink-0 text-slate-300" aria-hidden />}
             {c.href ? (
-              <Link href={c.href} className="flex items-center gap-1 font-medium text-primary hover:text-indigo-800 hover:underline">
-                {i === 0 && <LayoutDashboard className="size-3.5" aria-hidden />}
+              <Link href={c.href} className="hover:text-primary hover:underline">
                 {c.label}
               </Link>
             ) : (
-              <span aria-current="page" className="truncate font-semibold text-slate-800">
+              <span aria-current="page" className="truncate font-medium text-slate-700">
                 {c.label}
               </span>
             )}

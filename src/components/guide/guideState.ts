@@ -1,9 +1,9 @@
 // src/components/guide/guideState.ts — tiny localStorage-backed UI state for the demo guide.
-// Per-viewer conveniences only (open/closed, "template visited"); the demo data lives in the Zustand store.
+// Per-viewer conveniences only ("template visited"; the dialog open flag is in memory); the demo data lives in the Zustand store.
 
 import { useSyncExternalStore } from "react";
+import { setDemoMode } from "@/components/demo/demoMode";
 
-const OPEN_KEY = "scopeguard-guide-open"; // "1" | "0"; absent = never chosen
 const VISITED_KEY = "scopeguard-guide-visited"; // JSON string[] of step ids
 const EVENT = "scopeguard-guide";
 
@@ -14,7 +14,7 @@ function emit() {
 function subscribe(cb: () => void) {
   listeners.add(cb);
   const onStorage = (e: StorageEvent) => {
-    if (e.key === OPEN_KEY || e.key === VISITED_KEY) cb();
+    if (e.key === VISITED_KEY) cb();
   };
   window.addEventListener("storage", onStorage);
   window.addEventListener(EVENT, cb);
@@ -42,17 +42,20 @@ function write(key: string, value: string | null) {
   emit();
 }
 
-/** "1" / "0" / null (never chosen). Server snapshot: null. */
+// The step-list dialog's open state is in memory only (a reload must not reopen it).
+let guideOpen = false;
+/** "1" while the step-list dialog is open. Server snapshot: null. */
 export function useGuideOpenPref(): string | null {
-  return useSyncExternalStore(subscribe, () => read(OPEN_KEY), () => null);
+  return useSyncExternalStore(subscribe, () => (guideOpen ? "1" : null), () => null);
 }
 export function setGuideOpen(open: boolean) {
-  write(OPEN_KEY, open ? "1" : "0");
+  guideOpen = open;
+  emit();
 }
-/** Ask the guide (wherever it is mounted) to open and scroll into view. */
+/** Turn demo mode on and open the guide's full step list (the guide renders only in demo mode). */
 export function openGuide() {
+  setDemoMode(true);
   setGuideOpen(true);
-  window.dispatchEvent(new Event("scopeguard-guide-focus"));
 }
 
 /** Visited step ids, as a JSON string (stable primitive for useSyncExternalStore). */

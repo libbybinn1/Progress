@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: "לקוח חדש" };
 
 export default function Page() {
   return (
-    <div className="mx-auto max-w-3xl">
-      <PageTitle title="לקוח חדש" description="שלושה שלבים: פרטים, חוזה, בדיקה" />
+    <div className="mx-auto max-w-2xl">
+      <PageTitle title="לקוח חדש" />
       <NewClientWizard />
     </div>
   );

@@ -10,9 +10,9 @@ const BARS = [40, 70, 55, 90, 65, 100, 75, 50, 85, 60, 95, 45, 70, 55, 80];
 /** Live recording state: pulsing red dot, a big mm:ss timer and the stop button. */
 export function RecordingPanel({ elapsedSeconds, onStop, label }: { elapsedSeconds: number; onStop: () => void; label: string }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-rose-200 bg-gradient-to-b from-rose-50 to-white px-4 py-6 shadow-sm shadow-rose-100 sm:px-8 sm:py-8">
+    <div className="px-2 py-6 sm:py-8">
       <div className="flex flex-col items-center gap-5 text-center">
-        <div className="inline-flex items-center gap-2.5 rounded-full bg-rose-600 px-3.5 py-1.5 text-white shadow-md shadow-rose-200">
+        <div className="inline-flex items-center gap-2.5 rounded-full bg-rose-600 px-3.5 py-1.5 text-white">
           <span className="relative flex size-2.5" aria-hidden>
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-white opacity-75" />
             <span className="relative inline-flex size-2.5 rounded-full bg-white" />
@@ -45,7 +45,7 @@ export function RecordingPanel({ elapsedSeconds, onStop, label }: { elapsedSecon
           size="lg"
           variant="destructive"
           onClick={onStop}
-          className="h-14 w-full rounded-xl bg-rose-600 px-10 text-lg font-bold text-white shadow-lg shadow-rose-200 hover:bg-rose-700 sm:w-auto"
+          className="h-14 w-full rounded-xl bg-rose-600 px-10 text-lg font-bold text-white hover:bg-rose-700 sm:w-auto"
         >
           <Square className="size-5 fill-current" aria-hidden />
           עצור

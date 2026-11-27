@@ -7,7 +7,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { ArrowLeftIcon, ClockIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,11 +21,13 @@ type Side = "provider" | "client";
 export interface SwapRequestFormProps {
   contractId: string;
   requestedBy: Side;
+  /** Render the form without its own card/header — for a parent that already provides one. */
+  bare?: boolean;
 }
 
 const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-export function SwapRequestForm({ contractId, requestedBy }: SwapRequestFormProps) {
+export function SwapRequestForm({ contractId, requestedBy, bare = false }: SwapRequestFormProps) {
   const quotaTypes = useAppStore((s) => s.serviceTemplate.quotaTypes);
   const requestSwap = useAppStore((s) => s.requestSwap);
   const pending = useAppStore(
@@ -57,111 +58,117 @@ export function SwapRequestForm({ contractId, requestedBy }: SwapRequestFormProp
     toast.success(requestedBy === "client" ? "בקשת ההחלפה נשלחה ליועצת" : "בקשת ההחלפה נשלחה ללקוח");
   };
 
+  const content = (
+    <div className="space-y-4">
+      <form onSubmit={submit} className="space-y-3" noValidate>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_1fr_6rem] sm:items-end">
+          <div className="space-y-1.5">
+            <Label htmlFor={`swap-from-${requestedBy}`}>מ־</Label>
+            <Select
+              items={items}
+              value={from}
+              onValueChange={(v) => {
+                if (v) setFrom(v as QuotaKey);
+                setError(null);
+              }}
+            >
+              <SelectTrigger id={`swap-from-${requestedBy}`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {items.map((it) => (
+                  <SelectItem key={it.value} value={it.value}>
+                    {it.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <ArrowLeftIcon className="hidden size-4 text-muted-foreground sm:mb-2 sm:block" aria-hidden />
+          <div className="space-y-1.5">
+            <Label htmlFor={`swap-to-${requestedBy}`}>ל־</Label>
+            <Select
+              items={items}
+              value={to}
+              onValueChange={(v) => {
+                if (v) setTo(v as QuotaKey);
+                setError(null);
+              }}
+            >
+              <SelectTrigger id={`swap-to-${requestedBy}`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {items.map((it) => (
+                  <SelectItem key={it.value} value={it.value}>
+                    {it.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`swap-amount-${requestedBy}`}>כמות</Label>
+            <Input
+              id={`swap-amount-${requestedBy}`}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              value={amountText}
+              onChange={(e) => {
+                setAmountText(e.target.value);
+                setError(null);
+              }}
+            />
+          </div>
+        </div>
+
+        <p className="text-xs text-muted-foreground">
+          יתרה ב{labelOf(from)}: {remainingFrom === null ? "לא הוגדרה" : fmtNum(remainingFrom)} · ההחלפה היא יחידה
+          מול יחידה
+        </p>
+        {error ? (
+          <p role="alert" className="text-sm text-rose-600">
+            {error}
+          </p>
+        ) : null}
+
+        <Button type="submit" className="w-full sm:w-auto">
+          שליחת בקשה
+        </Button>
+      </form>
+
+      {pending.length > 0 ? (
+        <ul className="divide-y divide-slate-100 border-t border-slate-100">
+          {pending.map((sw) => (
+            <li
+              key={sw.id}
+              className="flex flex-col gap-1 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+            >
+              <span>
+                {fmtNum(sw.amount)} × {labelOf(sw.from)} ← {labelOf(sw.to)}
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
+                <ClockIcon className="size-3.5" aria-hidden />
+                {requestedBy === "client" ? "ממתין לאישור היועצת" : "ממתין לאישור הלקוח"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+
+  if (bare) return content;
+
   return (
     <Card className="rounded-xl">
       <CardHeader>
         <CardTitle>בקשת החלפה בין מכסות</CardTitle>
         <CardDescription>ההחלפה נכנסת לתוקף רק אחרי אישור של שני הצדדים</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <form onSubmit={submit} className="space-y-3" noValidate>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_1fr_6rem] sm:items-end">
-            <div className="space-y-1.5">
-              <Label htmlFor={`swap-from-${requestedBy}`}>מ־</Label>
-              <Select
-                items={items}
-                value={from}
-                onValueChange={(v) => {
-                  if (v) setFrom(v as QuotaKey);
-                  setError(null);
-                }}
-              >
-                <SelectTrigger id={`swap-from-${requestedBy}`} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {items.map((it) => (
-                    <SelectItem key={it.value} value={it.value}>
-                      {it.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <ArrowLeftIcon className="hidden size-4 text-muted-foreground sm:mb-2 sm:block" aria-hidden />
-            <div className="space-y-1.5">
-              <Label htmlFor={`swap-to-${requestedBy}`}>ל־</Label>
-              <Select
-                items={items}
-                value={to}
-                onValueChange={(v) => {
-                  if (v) setTo(v as QuotaKey);
-                  setError(null);
-                }}
-              >
-                <SelectTrigger id={`swap-to-${requestedBy}`} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {items.map((it) => (
-                    <SelectItem key={it.value} value={it.value}>
-                      {it.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor={`swap-amount-${requestedBy}`}>כמות</Label>
-              <Input
-                id={`swap-amount-${requestedBy}`}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                step={1}
-                value={amountText}
-                onChange={(e) => {
-                  setAmountText(e.target.value);
-                  setError(null);
-                }}
-              />
-            </div>
-          </div>
-
-          <p className="text-xs text-muted-foreground">
-            יתרה ב{labelOf(from)}: {remainingFrom === null ? "לא הוגדרה" : fmtNum(remainingFrom)} · ההחלפה היא יחידה
-            מול יחידה
-          </p>
-          {error ? (
-            <p role="alert" className="text-sm text-rose-600">
-              {error}
-            </p>
-          ) : null}
-
-          <Button type="submit" className="w-full sm:w-auto">
-            שליחת בקשה
-          </Button>
-        </form>
-
-        {pending.length > 0 ? (
-          <ul className="space-y-2">
-            {pending.map((sw) => (
-              <li
-                key={sw.id}
-                className="flex flex-col gap-2 rounded-xl border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
-              >
-                <span>
-                  {fmtNum(sw.amount)} × {labelOf(sw.from)} ← {labelOf(sw.to)}
-                </span>
-                <Badge className="gap-1 self-start border-warning-border bg-warning text-warning-foreground sm:self-center">
-                  <ClockIcon className="size-3" aria-hidden />
-                  {requestedBy === "client" ? "ממתין לאישור היועצת" : "ממתין לאישור הלקוח"}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </CardContent>
+      <CardContent>{content}</CardContent>
     </Card>
   );
 }

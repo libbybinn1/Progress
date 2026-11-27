@@ -1,14 +1,15 @@
 "use client";
 
 // src/components/portal/PortalWaiting.tsx — top of the portal: "what's waiting for me now".
-// A blocking task gets a big card with "ביצעתי" / "העלאת קובץ"; other open tasks are listed below it;
-// when nothing is open the client sees a calm "all up to date".
+// The single most important open task gets a card with "ביצעתי" / "העלאת קובץ"; further open tasks are
+// plain rows below it; when nothing is open the client sees one calm line.
 
 import { useRef, useState } from "react";
-import { Check, CheckCircle2, Hand, Paperclip, Upload } from "lucide-react";
+import { Check, CheckCircle2, Paperclip, Upload } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/button";
 import { formatDateHe } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/useAppStore";
 import type { Task } from "@/types";
 import { completeClientTask, useTaskOrigin } from "./shared";
@@ -18,7 +19,8 @@ interface Sent {
   fileName?: string;
 }
 
-function BlockingTaskCard({ task, onDone }: { task: Task; onDone: (s: Sent) => void }) {
+/** The one most important open task: big title, "ביצעתי" (the page's primary action) and "העלאת קובץ". */
+function TopTaskCard({ task, onDone }: { task: Task; onDone: (s: Sent) => void }) {
   const stageTitle = useAppStore((s) => s.stages.find((st) => st.id === task.stageId)?.title);
   const origin = useTaskOrigin(task);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -28,38 +30,36 @@ function BlockingTaskCard({ task, onDone }: { task: Task; onDone: (s: Sent) => v
     onDone({ title: task.title, fileName });
   };
 
+  const meta = [origin && `מהפגישה: ${origin}`, task.dueDate && `עד ${formatDateHe(task.dueDate)}`].filter(Boolean).join(" · ");
+
   return (
-    <article className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 shadow-lg shadow-amber-100 animate-in fade-in slide-in-from-top-1 duration-500 sm:p-6">
-      <div className="flex items-center gap-2 text-sm font-bold text-amber-800">
-        <span className="relative grid size-7 place-items-center rounded-full bg-amber-500 text-white" aria-hidden>
-          <span className="absolute inset-0 animate-ping rounded-full bg-amber-400 opacity-40" />
-          <Hand className="relative size-4" />
-        </span>
-        ממתין לך
-      </div>
-      <h2 className="mt-2 text-xl font-extrabold leading-snug text-slate-900 sm:text-2xl">{task.title}</h2>
-      <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
-        {stageTitle ? <>השלב &quot;{stageTitle}&quot; מחכה למשימה הזו. </> : null}
-        ברגע שתסמנו — השלב ייפתח והיועצת תקבל עדכון.
-      </p>
-      {(origin || task.dueDate) && (
-        <p className="mt-1 text-xs text-slate-500">
-          {origin && <>מהפגישה: {origin}</>}
-          {origin && task.dueDate && " · "}
-          {task.dueDate && <>עד {formatDateHe(task.dueDate)}</>}
+    <article
+      className={cn(
+        "rounded-2xl border bg-white p-5 shadow-sm animate-in fade-in duration-500 sm:p-6",
+        task.isBlocking ? "border-amber-300 bg-amber-50/50" : "border-slate-200",
+      )}
+    >
+      {task.isBlocking && stageTitle && (
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-800">
+          <span className="size-2 rounded-full bg-amber-500" aria-hidden />
+          השלב &quot;{stageTitle}&quot; מחכה למשימה הזו
         </p>
       )}
-      <div className="mt-4 grid gap-2 sm:flex sm:flex-wrap">
-        <Button onClick={() => done()} className="h-12 px-6 text-base font-bold sm:min-w-40">
+      <h3 className={cn("text-xl font-bold leading-snug text-slate-900 sm:text-2xl", task.isBlocking && "mt-2")}>
+        {task.title}
+      </h3>
+      {meta && <p className="mt-1 text-sm text-slate-500">{meta}</p>}
+      <div className="mt-5 grid gap-2 sm:flex sm:flex-wrap">
+        <Button onClick={() => done()} className="h-11 px-6 text-base font-bold sm:min-w-36">
           <Check className="size-5" strokeWidth={3} aria-hidden />
           ביצעתי
         </Button>
         <Button
           variant="outline"
           onClick={() => fileRef.current?.click()}
-          className="h-12 border-amber-300 bg-white px-6 text-base font-bold hover:bg-amber-100 sm:min-w-40"
+          className="h-11 bg-white px-5 text-base sm:min-w-36"
         >
-          <Upload className="size-5" aria-hidden />
+          <Upload className="size-4.5" aria-hidden />
           העלאת קובץ
         </Button>
         <input
@@ -80,19 +80,16 @@ function BlockingTaskCard({ task, onDone }: { task: Task; onDone: (s: Sent) => v
 }
 
 function OpenTaskRow({ task, onDone }: { task: Task; onDone: (s: Sent) => void }) {
-  const origin = useTaskOrigin(task);
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
-      <div className="min-w-0 flex-1 basis-56">
-        <div className="text-sm font-semibold text-slate-900">{task.title}</div>
-        <div className="text-xs text-slate-500">
-          {origin ? <>מהפגישה: {origin}</> : "משימה בשלב"}
-          {task.dueDate && <> · עד {formatDateHe(task.dueDate)}</>}
-        </div>
+    <li className="flex items-center gap-3 py-3">
+      <span className="size-2 shrink-0 rounded-full bg-slate-300" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium text-slate-900">{task.title}</div>
+        {task.dueDate && <div className="text-xs text-slate-500">עד {formatDateHe(task.dueDate)}</div>}
       </div>
       <Button
         variant="outline"
-        size="lg"
+        size="sm"
         onClick={() => {
           completeClientTask(task.id);
           onDone({ title: task.title });
@@ -105,68 +102,53 @@ function OpenTaskRow({ task, onDone }: { task: Task; onDone: (s: Sent) => void }
   );
 }
 
+const byDue = (a: Task, b: Task) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999");
+
 export function PortalWaiting({ contractId }: { contractId: string }) {
   const openTasks = useAppStore(
     useShallow((s) => s.tasks.filter((t) => t.contractId === contractId && t.owner === "client" && t.status === "todo")),
   );
   const [lastSent, setLastSent] = useState<Sent | null>(null);
 
-  const blockers = openTasks.filter((t) => t.isBlocking);
-  const others = openTasks.filter((t) => !t.isBlocking);
-
-  const confirmation = lastSent && (
-    <p className="flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 ring-1 ring-emerald-200">
-      <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <span>
-        &quot;{lastSent.title}&quot; סומנה כבוצעה
-        {lastSent.fileName && (
-          <>
-            {" · "}
-            <Paperclip className="inline size-3.5" aria-hidden /> הקובץ <bdi>{lastSent.fileName}</bdi> נשלח ליועצת
-          </>
-        )}
-      </span>
-    </p>
-  );
-
-  if (openTasks.length === 0) {
-    return (
-      <section aria-label="מה ממתין לך" className="space-y-2">
-        <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 sm:p-5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-500 text-white" aria-hidden>
-            <Check className="size-5" strokeWidth={3} />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900 sm:text-lg">הכול מעודכן — אין משימות שממתינות לך</h2>
-            <p className="text-xs text-slate-600">כשיתווספו משימות חדשות אחרי פגישה, הן יופיעו כאן.</p>
-          </div>
-        </div>
-        {confirmation}
-      </section>
-    );
-  }
+  // DECISION: the top card is the most important open task — a blocking one first, then the earliest due.
+  const ordered = [...openTasks.filter((t) => t.isBlocking).sort(byDue), ...openTasks.filter((t) => !t.isBlocking).sort(byDue)];
+  const [top, ...rest] = ordered;
 
   return (
-    <section aria-label="מה ממתין לך" className="space-y-3">
-      {confirmation}
-      {blockers.map((t) => (
-        <BlockingTaskCard key={t.id} task={t} onDone={setLastSent} />
-      ))}
-      {others.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:px-5">
-          <h2 className="text-sm font-bold text-slate-900">
-            {blockers.length > 0 ? "עוד משימות שלך" : "המשימות הפתוחות שלך"}
-            <span className="font-normal text-slate-500"> · {others.length}</span>
-          </h2>
-          {blockers.length === 0 && (
-            <p className="text-xs text-slate-500">שום דבר לא עוצר את הליווי — אפשר לסמן כשמסיימים.</p>
+    <section aria-labelledby="portal-waiting" className="space-y-3">
+      <h2 id="portal-waiting" className="text-lg font-bold text-slate-900">
+        ממתין לך
+      </h2>
+      {lastSent && (
+        <p className="flex items-start gap-2 text-sm text-emerald-700" role="status">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            &quot;{lastSent.title}&quot; סומנה כבוצעה
+            {lastSent.fileName && (
+              <>
+                {" · "}
+                <Paperclip className="inline size-3.5" aria-hidden /> הקובץ <bdi>{lastSent.fileName}</bdi> נשלח ליועצת
+              </>
+            )}
+          </span>
+        </p>
+      )}
+      {!top ? (
+        <p className="flex items-center gap-2 text-sm text-slate-600">
+          <CheckCircle2 className="size-5 shrink-0 text-emerald-500" aria-hidden />
+          הכול מעודכן — אין כרגע משימות שממתינות לך.
+        </p>
+      ) : (
+        <>
+          <TopTaskCard key={top.id} task={top} onDone={setLastSent} />
+          {rest.length > 0 && (
+            <ul className="divide-y divide-slate-100 px-1">
+              {rest.map((t) => (
+                <OpenTaskRow key={t.id} task={t} onDone={setLastSent} />
+              ))}
+            </ul>
           )}
-          <ul className="mt-1 divide-y divide-slate-100">
-            {others.map((t) => (
-              <OpenTaskRow key={t.id} task={t} onDone={setLastSent} />
-            ))}
-          </ul>
-        </div>
+        </>
       )}
     </section>
   );

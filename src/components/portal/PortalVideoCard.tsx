@@ -3,7 +3,7 @@
 // src/components/portal/PortalVideoCard.tsx — the client's way into a video meeting:
 // - PortalCallBanner: loud banner while the provider is waiting in the call (detected by useProviderInCall).
 // - PortalVideoPanel: the live call itself (VideoCall, role client), shown near the top of the portal.
-// - PortalVideoFallback: a quiet card to open the call manually (e.g. the portal opened after she started).
+// - PortalVideoFallback: a quiet row to open the call manually (e.g. the portal opened after she started).
 // DECISION: only one VideoCall is ever mounted — the panel — and it mounts only after the client asks,
 // so the camera/mic are never touched before that.
 
@@ -101,22 +101,18 @@ export function PortalVideoPanel({
   );
 }
 
+/** A quiet row (inside the portal's "more options" card) to open the call manually. */
 export function PortalVideoFallback({ onOpen }: { onOpen: () => void }) {
   return (
-    <section className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600" aria-hidden>
-        <Video className="size-5" />
-      </span>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 sm:px-5">
       <div className="min-w-0 flex-1 basis-48">
-        <h2 className="text-base font-bold text-slate-900">פגישת וידאו</h2>
-        <p className="text-xs leading-relaxed text-slate-500">
-          כשהיועצת פותחת פגישה תופיע כאן הודעה. אפשר גם להצטרף בעצמך.
-        </p>
+        <h2 className="text-sm font-semibold text-slate-800">פגישת וידאו</h2>
+        <p className="text-xs text-slate-500">כשהיועצת פותחת פגישה תופיע כאן הודעה. אפשר גם להצטרף בעצמך.</p>
       </div>
-      <Button variant="outline" size="lg" onClick={onOpen} className="w-full sm:w-auto">
+      <Button variant="ghost" size="sm" onClick={onOpen}>
         <Video aria-hidden />
-        הצטרפות לפגישה
+        הצטרפות
       </Button>
-    </section>
+    </div>
   );
 }

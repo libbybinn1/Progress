@@ -99,6 +99,14 @@ Native browser WebRTC between **two tabs of the same browser** (the demo setup).
 
 Shared helpers (integrator): `src/lib/demo/fallbackClient.ts` (`apiFetch`, switch), `src/lib/demo/fallbackServer.ts` (`withFallback`; every route returns `{ data, source, error? }` with status 200), `src/lib/ai/azureOpenAI.ts` (`chatJSON`, Zod + 1 retry).
 
+Declutter pass 2026-11-27 (user feedback: "very packed"):
+- **Dashboard:** a clean client list; the demo guide is one slim line, shown only in demo mode; demo controls in one dropdown.
+- **Client file:** only the current stage expanded, simple rows.
+- **Portal:** greeting → "ממתין לך" → my stage → compact balance.
+- **Template and wizard:** lighter.
+- **Video:** when the provider ends the call, the client's call ends too.
+- D2 and D3 were stopped at the user's request ("finish") during their last screenshot round. Their work builds, lints and renders with no console errors; the full browser QA was not rerun after this pass.
+
 Verified 2026-11-27:
 - `tsc`, `lint` and `build` pass.
 - **§6 steps 1–9 PASS** in headless Edge driven over CDP. Provider and client tabs share one profile, with a fake mic and camera, running on fixtures. A regression pass after the fixes also passed.

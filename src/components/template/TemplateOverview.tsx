@@ -1,36 +1,41 @@
 "use client";
 // Explains the template concept: the fixed structure (blanks) next to one client's filled contract (seed ct-1).
+// Two clean lists side by side in one card — no nested boxes.
 
-import { ArrowLeft, FileCheck2, LayoutTemplate } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import type { ReactNode } from "react";
 import { useAppStore } from "@/store/useAppStore";
+import { cn } from "@/lib/utils";
 
 const UNIT_HE = { meeting: "פגישות", hour: "שעות" } as const;
 
-function Chain({ items }: { items: { id: string; text: string; custom?: boolean }[] }) {
+function StageList({ items }: { items: { id: string; text: string; custom?: boolean }[] }) {
   return (
-    <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
+    <ol className="space-y-1.5">
       {items.map((it, i) => (
-        <li key={it.id} className="flex items-center gap-1.5">
-          <span
-            className={
-              it.custom
-                ? "flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-900"
-                : "flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800"
-            }
-          >
-            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700">
-              {i + 1}
-            </span>
-            {it.text}
-            {it.custom && <span className="font-bold">· שלב מותאם</span>}
-          </span>
-          {i < items.length - 1 && <ArrowLeft className="size-3.5 shrink-0 text-slate-400" aria-hidden />}
+        <li key={it.id} className="flex items-baseline gap-2 text-sm text-slate-700">
+          <span className="w-4 shrink-0 text-xs font-semibold tabular-nums text-slate-400">{i + 1}.</span>
+          <span className="min-w-0">{it.text}</span>
+          {it.custom && <span className="shrink-0 text-xs font-semibold text-amber-700">· ללקוח הזה בלבד</span>}
         </li>
       ))}
     </ol>
   );
+}
+
+function Column({ title, sub, children, className }: { title: string; sub?: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("space-y-4 p-5", className)}>
+      <div>
+        <h2 className="text-base font-bold text-slate-900">{title}</h2>
+        {sub && <p className="text-xs text-slate-500">{sub}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function ListLabel({ children }: { children: ReactNode }) {
+  return <p className="mb-1.5 text-xs font-semibold text-slate-500">{children}</p>;
 }
 
 export function TemplateOverview() {
@@ -43,72 +48,60 @@ export function TemplateOverview() {
   const cStages = allStages.filter((s) => s.contractId === "ct-1").sort((a, b) => a.order - b.order);
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
-        <p className="font-bold">איך זה עובד?</p>
-        <p className="mt-0.5">
-          מגדירים פעם אחת את מבנה השירות. כל חוזה של לקוח חדש ימלא את המספרים — המבנה נשאר.
-        </p>
-      </div>
+    <div className="grid overflow-hidden rounded-2xl border border-slate-200 bg-white md:grid-cols-2">
+      <Column title="התבנית" sub="קבועה לכל הלקוחות">
+        <div>
+          <ListLabel>מכסות</ListLabel>
+          <ul className="divide-y divide-slate-100">
+            {template.quotaTypes.map((q) => (
+              <li key={q.key} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span className="text-slate-800">{q.labelHe}</span>
+                <span className="text-slate-400">
+                  <span className="me-1 inline-block h-3 w-8 border-b border-dashed border-slate-300 align-baseline" aria-label="ריק">
+                    &nbsp;
+                  </span>{" "}
+                  {UNIT_HE[q.unit]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <ListLabel>שלבים</ListLabel>
+          <StageList items={tStages.map((s) => ({ id: s.id, text: s.title }))} />
+        </div>
+      </Column>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="rounded-xl border-indigo-200">
-          <CardContent className="space-y-4">
-            <div className="flex items-center gap-2">
-              <LayoutTemplate className="size-5 text-indigo-600" aria-hidden />
-              <h2 className="text-sm font-bold text-slate-900">התבנית שלך (קבועה)</h2>
+      <Column
+        title={client ? `החוזה של ${client.name}` : "חוזה של לקוח"}
+        sub="דוגמה: החוזה ממלא את המספרים"
+        className="border-t border-slate-100 bg-slate-50/50 md:border-s md:border-t-0"
+      >
+        {contract ? (
+          <>
+            <div>
+              <ListLabel>מכסות</ListLabel>
+              <ul className="divide-y divide-slate-100">
+                {template.quotaTypes.map((q) => (
+                  <li key={q.key} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <span className="text-slate-800">{q.labelHe}</span>
+                    <span className="text-slate-500">
+                      <span className="font-bold tabular-nums text-emerald-700">{contract.quotas[q.key] ?? "—"}</span>{" "}
+                      {UNIT_HE[q.unit]}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <ul className="space-y-1.5">
-              {template.quotaTypes.map((q) => (
-                <li key={q.key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
-                  <span className="inline-block w-10 shrink-0 border-b-2 border-dashed border-slate-400 text-center text-slate-400">
-                    __
-                  </span>
-                  <span>{q.labelHe}</span>
-                  <Badge variant="secondary" className="ms-auto">
-                    {UNIT_HE[q.unit]}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-slate-600">שלבי ברירת מחדל</p>
-              <Chain items={tStages.map((s) => ({ id: s.id, text: s.title }))} />
+            <div>
+              <ListLabel>שלבים</ListLabel>
+              <StageList items={cStages.map((s) => ({ id: s.id, text: s.title, custom: s.isCustom }))} />
             </div>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-xl border-emerald-200">
-          <CardContent className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <FileCheck2 className="size-5 text-emerald-600" aria-hidden />
-              <h2 className="text-sm font-bold text-slate-900">החוזה ממלא — לקוח לדוגמה</h2>
-              {client && <Badge variant="outline">{client.name}</Badge>}
-            </div>
-            {contract ? (
-              <>
-                <ul className="space-y-1.5">
-                  {template.quotaTypes.map((q) => (
-                    <li key={q.key} className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm">
-                      <span className="inline-block w-10 shrink-0 text-center text-base font-bold text-emerald-700">
-                        {contract.quotas[q.key] ?? "—"}
-                      </span>
-                      <span>{q.labelHe}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="space-y-1.5">
-                  <p className="text-xs font-semibold text-slate-600">השלבים של הלקוח</p>
-                  <Chain items={cStages.map((s) => ({ id: s.id, text: s.title, custom: s.isCustom }))} />
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-slate-500">אין עדיין לקוח לדוגמה.</p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-      <p className="text-center text-sm text-slate-600">אותו מבנה לכל הלקוחות — רק המספרים משתנים.</p>
+          </>
+        ) : (
+          <p className="text-sm text-slate-500">אין עדיין לקוח לדוגמה.</p>
+        )}
+      </Column>
     </div>
   );
 }

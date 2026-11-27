@@ -1,10 +1,10 @@
 "use client";
-// src/components/demo/DemoPanel.tsx — hidden demo control panel, shown only at /provider?demo=1 (CLAUDE.md §6).
+// src/components/demo/DemoPanel.tsx — hidden demo control panel (CLAUDE.md §6). Demo mode only (`?demo=1`,
+// sticky); opened from the demo guide line under the header.
 
-import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronUp, ExternalLink, FlaskConical, Gauge, Mic, RotateCcw } from "lucide-react";
+import { ExternalLink, FlaskConical, Gauge, Mic, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAppStore } from "@/store/useAppStore";
 import { resetFiredReminders } from "@/lib/reminders/state";
@@ -15,6 +15,7 @@ import { Separator } from "@/components/ui/separator";
 import type { QuotaKey } from "@/types";
 import { selectNextPlannedMeetingId } from "@/components/dashboard/dashboardHelpers";
 import { usageEventsToPercent } from "./usageTargets";
+import { subscribeDemoMode } from "./demoMode";
 
 // DECISION (integrator): the "89%" button puts consult_hours just under 90% (89.9% = 8.99 of 10 h) and
 // leaves the meeting quotas alone. The ~60s live recording (min 1 min = +0.017 h) then crosses 90% on the
@@ -26,12 +27,12 @@ const PERCENT_89 = 89.9;
 // in_person → video swap in demo step 9 (the swap form needs remaining ≥ 1).
 const QUOTAS_100: QuotaKey[] = ["consult_hours"];
 
-function DemoPanelInner() {
-  // DECISION: open on the dashboard, collapsed elsewhere (it covered the meters on the meeting page).
-  const pathname = usePathname();
-  const [open, setOpen] = useState(() => pathname === "/provider");
-  // Rendered only on the client (useSearchParams bails out of prerendering to the Suspense boundary).
-  // Server snapshot false → no hydration mismatch in `next dev` (where this renders on the server).
+/**
+ * The demo control panel body, shown as a dropdown under the demo guide line (the one place for demo
+ * controls). Closed by default on every page; the guide's "בקרת דמו" button opens it.
+ */
+export function DemoControls({ onClose }: { onClose: () => void }) {
+  // Server snapshot false → no hydration mismatch.
   const storedFallback = useSyncExternalStore(subscribeDemoMode, isDemoFallbackOn, () => false);
   const [fallbackOverride, setFallbackOn] = useState<boolean | null>(null);
   const fallbackOn = fallbackOverride ?? storedFallback;
@@ -78,29 +79,29 @@ function DemoPanelInner() {
     toast(on ? "מצב גיבוי הופעל — תשובות שמורות" : "מצב גיבוי כובה — קריאות חיות");
   };
 
+  const targetName = contracts.find((c) => c.id === contractId)?.name ?? "";
+
   return (
     <aside
+      id="demo-controls"
       aria-label="לוח בקרת דמו"
-      className="fixed bottom-4 end-4 z-50 w-[calc(100vw-2rem)] max-w-xs overflow-hidden rounded-xl border border-slate-300 bg-white shadow-xl"
+      className="w-[calc(100vw-2rem)] max-w-xs overflow-hidden rounded-xl border border-slate-300 bg-white shadow-xl"
     >
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between gap-2 bg-slate-900 px-4 py-2.5 text-sm font-bold text-white"
-      >
+      <div className="flex items-center justify-between gap-2 bg-slate-900 px-4 py-2 text-sm font-bold text-white">
         <span className="flex items-center gap-2">
           <FlaskConical className="size-4" aria-hidden />
           לוח בקרת דמו
         </span>
-        {open ? <ChevronDown className="size-4" aria-hidden /> : <ChevronUp className="size-4" aria-hidden />}
-      </button>
+        <button type="button" onClick={onClose} className="grid size-7 place-items-center rounded-md hover:bg-white/15">
+          <X className="size-4" aria-hidden />
+          <span className="sr-only">סגירה</span>
+        </button>
+      </div>
 
-      {open && (
-        <div className="space-y-3 p-4 text-sm">
+      <div className="space-y-3 p-4 text-sm">
           {contracts.length > 1 && (
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-slate-500">לקוח</span>
+              <span className="text-xs font-semibold text-slate-500">לקוח יעד לקפיצות הניצול</span>
               <select
                 value={contractId ?? ""}
                 onChange={(e) => setPickedId(e.target.value)}
@@ -120,21 +121,30 @@ function DemoPanelInner() {
             איפוס נתוני הדמו
           </Button>
 
-          <div className="grid grid-cols-3 gap-2">
-            <Button variant="outline" disabled={!contractId} onClick={() => jumpTo(PERCENT_89, QUOTAS_89)}>
-              <Gauge aria-hidden />
-              ניצול ל-89%
-            </Button>
-            {/* DECISION (integrator): 90% fires reminder r-1 directly, for when the recording already happened
-                (§6 order: record in step 4, reminder in step 8). 89% is for "press before recording". */}
-            <Button variant="outline" disabled={!contractId} onClick={() => jumpTo(90, QUOTAS_89)}>
-              <Gauge aria-hidden />
-              ניצול ל-90%
-            </Button>
-            <Button variant="outline" disabled={!contractId} onClick={() => jumpTo(100, QUOTAS_100)}>
-              <Gauge aria-hidden />
-              ניצול ל-100%
-            </Button>
+          <div className="flex flex-col gap-1.5">
+            {(
+              [
+                [PERCENT_89, QUOTAS_89, "89%"],
+                // DECISION (integrator): 90% fires reminder r-1 directly, for when the recording already happened
+                // (§6 order: record in step 4, reminder in step 8). 89% is for "press before recording".
+                [90, QUOTAS_89, "90%"],
+                [100, QUOTAS_100, "100%"],
+              ] as const
+            ).map(([pct, quotas, label]) => (
+              <Button
+                key={label}
+                variant="outline"
+                className="h-auto w-full justify-between py-1.5"
+                disabled={!contractId}
+                onClick={() => jumpTo(pct, [...quotas])}
+              >
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <Gauge aria-hidden />
+                  ניצול ל-{label}
+                </span>
+                <span className="truncate text-xs font-normal text-slate-500">יעד: {targetName}</span>
+              </Button>
+            ))}
           </div>
           <p className="text-xs text-slate-500">שעות ייעוץ בלבד · 89% לפני ההקלטה, 90% אחריה</p>
 
@@ -173,51 +183,7 @@ function DemoPanelInner() {
               <span className="text-xs text-slate-500">אין פגישה מתוכננת פתוחה בשלב הנוכחי</span>
             )}
           </div>
-        </div>
-      )}
+      </div>
     </aside>
-  );
-}
-
-// DECISION (integrator): demo mode is sticky. `?demo=1` turns it on and `?demo=0` turns it off, and it
-// stays on while the presenter navigates between provider screens (the nav links drop the query).
-const DEMO_MODE_KEY = "scopeguard-demo-mode";
-const subscribeDemoMode = (cb: () => void) => {
-  window.addEventListener("storage", cb);
-  return () => window.removeEventListener("storage", cb);
-};
-const readDemoMode = () => {
-  try {
-    return localStorage.getItem(DEMO_MODE_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-
-function DemoPanelGate() {
-  const q = useSearchParams().get("demo");
-  const stored = useSyncExternalStore(subscribeDemoMode, readDemoMode, () => false);
-
-  useEffect(() => {
-    if (q !== "1" && q !== "0") return;
-    try {
-      if (q === "1") localStorage.setItem(DEMO_MODE_KEY, "1");
-      else localStorage.removeItem(DEMO_MODE_KEY);
-    } catch {
-      /* ignore */
-    }
-    window.dispatchEvent(new Event("storage"));
-  }, [q]);
-
-  if (q === "0" || (q !== "1" && !stored)) return null;
-  return <DemoPanelInner />;
-}
-
-/** Mounted in the provider layout; renders nothing unless demo mode is on (`?demo=1`, sticky). */
-export function DemoPanel() {
-  return (
-    <Suspense fallback={null}>
-      <DemoPanelGate />
-    </Suspense>
   );
 }

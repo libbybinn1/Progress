@@ -2,26 +2,25 @@
 
 // src/components/meeting/MeetingScreen.tsx — /provider/meeting/[id] (id = PlannedMeeting.id), demo steps 4–5.
 // Record (mic, or the WebRTC call audio for video meetings) → on stop write meeting + usage in one go →
-// transcribe → save the transcript on the meeting → extract client tasks → addTasks under this meeting.
+// transcribe → save the transcript on the meeting → extract client tasks → addTasks under this meeting
+// (only for a LIVE transcript; tasks from the sample transcript wait for the provider to add them).
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
-import { ArrowRight, CircleCheck, FileText, Gauge, LoaderCircle, Mic, Phone, Sparkles, TriangleAlert, Users, Video } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, CircleCheck, FileText, Gauge, LoaderCircle, Mic, Phone, Plus, Sparkles, TriangleAlert, Users, Video } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { QuotaMeters } from "@/components/meters/QuotaMeters";
-import { StageStatusBadge } from "@/components/stages/StageStatusBadge";
 import { VideoCall } from "@/components/video/VideoCall";
 import { provider } from "@/data/mockData";
 import { formatDateHe, formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { extractTasks, transcribeRecording, type ResultSource } from "@/lib/recording/meetingApi";
 import { parseDueDateHe } from "@/lib/recording/parseDueDateHe";
-import type { TranscriptLine } from "@/lib/recording/types";
+import type { ExtractedTask, TranscriptLine } from "@/lib/recording/types";
 import { useRecorder, type RecordingResult } from "@/lib/recording/useRecorder";
 import { getMixedAudioStream, stopMixedAudioStream } from "@/lib/webrtc/useVideoCall";
 import { selectMeetingForPlanned, selectTasksForMeeting } from "@/store/selectors";
@@ -112,6 +111,8 @@ interface Session {
   tasksSource?: ResultSource;
   /** Original due-date text per created task id (shown when it could not be parsed). */
   dueTexts: Record<string, string>;
+  /** Tasks mined from the SAMPLE transcript, waiting for the provider to add them (never auto-added). */
+  suggestions?: ExtractedTask[];
 }
 
 function MeetingRoom({
@@ -141,17 +142,8 @@ function MeetingRoom({
 
   const labelOf = (key: string, fallback: string) => quotaLabels.find((q) => q.key === key)?.labelHe ?? fallback;
 
-  async function runPipeline(id: string, result: RecordingResult) {
-    const { transcript, source: transcriptSource, error: transcriptError } = await transcribeRecording(
-      result.blob,
-      result.durationSeconds,
-    );
-    if (transcriptError) console.warn('[meeting] live transcription unavailable:', transcriptError);
-    useAppStore.getState().updateMeeting(id, { transcript });
-    setSession((s) => (s ? { ...s, phase: "extracting", transcript, transcriptSource, transcriptError } : s));
-
-    const { tasks: extracted, source: tasksSource } = await extractTasks(transcript);
-    // DECISION: tasks are added immediately (no review step) so the client window updates live on stage.
+  /** Adds extracted client tasks under this meeting (same addTasks call as always) and toasts. */
+  function addExtractedTasks(id: string, extracted: ExtractedTask[]): Record<string, string> {
     const created = useAppStore.getState().addTasks(
       extracted.map((t) => ({
         contractId: contract.id,
@@ -170,7 +162,6 @@ function MeetingRoom({
       const text = extracted[i]?.dueDateText;
       if (text) dueTexts[task.id] = text;
     });
-    setSession((s) => (s ? { ...s, phase: "done", tasksSource, dueTexts } : s));
 
     if (created.length > 0) {
       const blocking = created.some((t) => t.isBlocking);
@@ -178,6 +169,35 @@ function MeetingRoom({
         description: blocking ? "השלב ממתין עכשיו ללקוח" : undefined,
       });
     }
+    return dueTexts;
+  }
+
+  async function runPipeline(id: string, result: RecordingResult) {
+    const { transcript, source: transcriptSource, error: transcriptError } = await transcribeRecording(
+      result.blob,
+      result.durationSeconds,
+    );
+    if (transcriptError) console.warn('[meeting] live transcription unavailable:', transcriptError);
+    useAppStore.getState().updateMeeting(id, { transcript });
+    setSession((s) => (s ? { ...s, phase: "extracting", transcript, transcriptSource, transcriptError } : s));
+
+    const { tasks: extracted, source: tasksSource } = await extractTasks(transcript);
+    if (transcriptSource !== "live") {
+      // DECISION (QA): tasks mined from the SAMPLE transcript are never auto-added to the client portal
+      // (they are not from this conversation, and re-recording would duplicate them). They are shown as
+      // suggestions; the provider adds them consciously with one button (same addTasks call).
+      setSession((s) => (s ? { ...s, phase: "done", tasksSource, suggestions: extracted } : s));
+      return;
+    }
+    // DECISION: live tasks are added immediately (no review step) so the client window updates live on stage.
+    const dueTexts = addExtractedTasks(id, extracted);
+    setSession((s) => (s ? { ...s, phase: "done", tasksSource, dueTexts } : s));
+  }
+
+  function addSuggestions() {
+    if (!session?.suggestions || session.suggestions.length === 0) return;
+    const dueTexts = addExtractedTasks(session.meetingId, session.suggestions);
+    setSession((s) => (s ? { ...s, suggestions: undefined, dueTexts: { ...s.dueTexts, ...dueTexts } } : s));
   }
 
   function handleComplete(result: RecordingResult) {
@@ -237,41 +257,29 @@ function MeetingRoom({
   const usageSummary = session
     ? `נספרו ${session.minutes} דק׳ לשעות הייעוץ${planned.mode !== "phone" ? ` ופגישה אחת ל${labelOf(planned.mode, MODE_LABEL[planned.mode])}` : ""}`
     : "";
+  const suggestions = session?.suggestions ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <Link href={`/provider/clients/${client.id}`} className={buttonVariants({ variant: "ghost", size: "sm", className: "-ms-2" })}>
         <ArrowRight aria-hidden />
         חזרה לתיק הלקוח
       </Link>
 
-      <header className="flex items-start gap-4">
-        <span
-          className={cn(
-            "hidden size-14 shrink-0 place-items-center rounded-2xl shadow-md transition-colors duration-500 sm:grid",
-            recording ? "bg-rose-600 text-white shadow-rose-200" : "bg-indigo-600 text-white shadow-indigo-200",
-          )}
-          aria-hidden
-        >
-          <ModeIcon className="size-7" />
-        </span>
-        <div className="min-w-0 space-y-2">
+      <header className="space-y-1.5">
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{planned.title}</h1>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
           <span className="font-medium text-slate-700">{client.name}</span>
-          <span aria-hidden>·</span>
-          <span>{client.contactName}</span>
           <span aria-hidden>·</span>
           <span>
             שלב {stage.order}: {stage.title}
           </span>
-          <StageStatusBadge status={stage.status} audience="provider" />
-          <Badge variant="outline" className="gap-1">
-            <ModeIcon aria-hidden />
+          <span aria-hidden>·</span>
+          <span className="inline-flex items-center gap-1">
+            <ModeIcon className="size-3.5" aria-hidden />
             {MODE_LABEL[planned.mode]}
-          </Badge>
-        </div>
-        </div>
+          </span>
+        </p>
       </header>
 
       {!alreadyRecorded && <MeetingSteps current={step} />}
@@ -281,7 +289,10 @@ function MeetingRoom({
           {alreadyRecorded ? (
             <Card>
               <CardHeader>
-                <CardTitle>הפגישה כבר הוקלטה</CardTitle>
+                <CardTitle className="flex items-center gap-2">
+                  <CircleCheck className="size-5 text-emerald-600" aria-hidden />
+                  הפגישה כבר הוקלטה
+                </CardTitle>
                 <CardDescription>
                   {previous
                     ? `הוקלטה ב־${formatDateHe(previous.startedAt)} · ${previous.durationMinutes} דק׳. השימוש כבר נספר.`
@@ -290,7 +301,7 @@ function MeetingRoom({
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <Link href={`/provider/clients/${client.id}`} className={buttonVariants({ variant: "outline" })}>
+                <Link href={`/provider/clients/${client.id}`} className={buttonVariants()}>
                   <ArrowRight aria-hidden />
                   חזרה לתיק הלקוח
                 </Link>
@@ -306,10 +317,11 @@ function MeetingRoom({
               }
               usageText={usageSummary}
               taskCount={tasks.length}
-              blocking={tasks.some((t) => t.isBlocking)}
+              suggestedCount={suggestions.length}
+              blocking={tasks.some((t) => t.isBlocking && t.status === "todo")}
             />
           ) : session ? (
-            <Card className="border-emerald-200 bg-gradient-to-b from-emerald-50/70 to-white animate-in fade-in duration-500">
+            <Card className="animate-in fade-in duration-500">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <CircleCheck className="size-5 text-emerald-600" aria-hidden />
@@ -328,14 +340,11 @@ function MeetingRoom({
           ) : (
             <Card className={cn("transition-shadow duration-500", recording && "shadow-lg shadow-rose-100 ring-2 ring-rose-200")}>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Mic className={cn("size-5", recording ? "text-rose-600" : "text-primary")} aria-hidden />
-                  הקלטת הפגישה
-                </CardTitle>
+                <CardTitle className="text-lg font-bold">{showCall ? "שיחת הווידאו" : "הקלטת הפגישה"}</CardTitle>
                 <CardDescription>
                   {planned.mode === "video"
-                    ? "ההקלטה מתחילה אוטומטית כשהלקוח מצטרף לשיחה. משך ההקלטה נספר בשימוש."
-                    : "הקלטת שמע בלבד מהמיקרופון. משך ההקלטה נספר בשימוש."}
+                    ? "ההקלטה מתחילה אוטומטית כשהלקוח מצטרף, ומשך השיחה נספר בניצול."
+                    : "הקלטת שמע מהמיקרופון. משך ההקלטה נספר בניצול."}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -366,10 +375,10 @@ function MeetingRoom({
 
                 {!recording && recorder.status !== "error" && (
                   planned.mode === "video" ? (
-                    <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-3">
                       <Button
-                        variant="outline"
-                        size="lg"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => void recorder.startMic()}
                         disabled={recorder.status === "requesting"}
                       >
@@ -380,22 +389,24 @@ function MeetingRoom({
                         )}
                         הקלטה ללא וידאו
                       </Button>
-                      <span className="text-sm text-muted-foreground">מקליט מהמיקרופון בלבד, בלי שיחת וידאו.</span>
+                      <span className="text-xs text-muted-foreground">מקליט מהמיקרופון בלבד, בלי שיחת וידאו.</span>
                     </div>
                   ) : (
-                    <Button
-                      size="lg"
-                      onClick={() => void recorder.startMic()}
-                      disabled={recorder.status === "requesting"}
-                      className="h-16 w-full text-lg sm:w-auto sm:px-10"
-                    >
-                      {recorder.status === "requesting" ? (
-                        <LoaderCircle className="size-5 animate-spin" aria-hidden />
-                      ) : (
-                        <Mic className="size-5" aria-hidden />
-                      )}
-                      {recorder.status === "requesting" ? "מבקש גישה למיקרופון…" : "התחל הקלטה"}
-                    </Button>
+                    <div className="flex justify-center py-6">
+                      <Button
+                        size="lg"
+                        onClick={() => void recorder.startMic()}
+                        disabled={recorder.status === "requesting"}
+                        className="h-16 w-full text-lg sm:w-auto sm:px-12"
+                      >
+                        {recorder.status === "requesting" ? (
+                          <LoaderCircle className="size-5 animate-spin" aria-hidden />
+                        ) : (
+                          <Mic className="size-5" aria-hidden />
+                        )}
+                        {recorder.status === "requesting" ? "מבקש גישה למיקרופון…" : "התחל הקלטה"}
+                      </Button>
+                    </div>
                   )
                 )}
 
@@ -420,11 +431,58 @@ function MeetingRoom({
             </Card>
           )}
 
+          {(session || alreadyRecorded) && (
+            <Card>
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2 text-base font-bold">
+                  <Sparkles className="size-4 text-primary" aria-hidden />
+                  {suggestions.length > 0 ? "משימות מוצעות ללקוח" : "משימות שחולצו"}
+                </CardTitle>
+                {session?.tasksSource && <SourceBadge source={session.tasksSource} />}
+              </CardHeader>
+              <CardContent>
+                {session?.phase === "transcribing" ? (
+                  <p className="text-sm text-muted-foreground">המשימות יחולצו אחרי התמלול.</p>
+                ) : session?.phase === "extracting" ? (
+                  <PendingLine text="מחלץ משימות…" />
+                ) : suggestions.length > 0 ? (
+                  <div className="space-y-3">
+                    <p className="text-sm text-amber-800">
+                      חולצו מהתמלול לדוגמה — עדיין לא נוספו לפורטל הלקוח.
+                    </p>
+                    <ul className="divide-y divide-slate-100">
+                      {suggestions.map((t, i) => (
+                        <SuggestedTaskRow key={`${i}-${t.title}`} task={t} />
+                      ))}
+                    </ul>
+                    <Button onClick={addSuggestions} className="w-full sm:w-auto">
+                      <Plus aria-hidden />
+                      הוספת המשימות ללקוח (מתמלול לדוגמה)
+                    </Button>
+                  </div>
+                ) : tasks.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">לא נמצאו התחייבויות של הלקוח בפגישה הזו.</p>
+                ) : (
+                  <div className="space-y-2">
+                    <ul className="divide-y divide-slate-100">
+                      {tasks.map((t) => (
+                        <ExtractedTaskCard key={t.id} task={t} dueDateText={session?.dueTexts[t.id]} />
+                      ))}
+                    </ul>
+                    {session && (
+                      <p className="text-xs text-muted-foreground">המשימות נוספו לפורטל הלקוח, תחת הפגישה הזו.</p>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           {(session || (alreadyRecorded && previous?.transcript)) && (
             <Card>
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-                <CardTitle className="flex items-center gap-2">
-                  <FileText className="size-5 text-primary" aria-hidden />
+                <CardTitle className="flex items-center gap-2 text-base font-bold">
+                  <FileText className="size-4 text-primary" aria-hidden />
                   תמלול
                 </CardTitle>
                 {session?.transcriptSource && <SourceBadge source={session.transcriptSource} />}
@@ -459,46 +517,13 @@ function MeetingRoom({
           )}
         </div>
 
-        <aside className="space-y-6">
-          {(session || alreadyRecorded) && (
-            <Card>
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-                <CardTitle className="flex items-center gap-2">
-                  <Sparkles className="size-5 text-primary" aria-hidden />
-                  משימות שחולצו
-                </CardTitle>
-                {session?.tasksSource && <SourceBadge source={session.tasksSource} />}
-              </CardHeader>
-              <CardContent>
-                {session?.phase === "transcribing" ? (
-                  <p className="text-sm text-muted-foreground">המשימות יחולצו אחרי התמלול.</p>
-                ) : session?.phase === "extracting" ? (
-                  <PendingLine text="מחלץ משימות…" />
-                ) : tasks.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">לא נמצאו התחייבויות של הלקוח בפגישה הזו.</p>
-                ) : (
-                  <div className="space-y-3">
-                    <ul className="space-y-3">
-                      {tasks.map((t) => (
-                        <ExtractedTaskCard key={t.id} task={t} dueDateText={session?.dueTexts[t.id]} />
-                      ))}
-                    </ul>
-                    {session && (
-                      <p className="text-xs text-muted-foreground">המשימות נוספו לפורטל הלקוח, תחת הפגישה הזו.</p>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
+        <aside>
+          <Card className="lg:sticky lg:top-24">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Gauge className="size-5 text-primary" aria-hidden />
+              <CardTitle className="flex items-center gap-2 text-base font-bold">
+                <Gauge className="size-4 text-primary" aria-hidden />
                 ניצול החבילה
               </CardTitle>
-              <CardDescription>מתעדכן ברגע שההקלטה נעצרת</CardDescription>
             </CardHeader>
             <CardContent>
               <QuotaMeters contractId={contract.id} audience="provider" compact />
@@ -507,6 +532,22 @@ function MeetingRoom({
         </aside>
       </div>
     </div>
+  );
+}
+
+/** A task mined from the sample transcript, not yet added (no store entity yet). */
+function SuggestedTaskRow({ task }: { task: ExtractedTask }) {
+  return (
+    <li className="flex items-start gap-3 py-2.5">
+      <span className="mt-1 size-4 shrink-0 rounded-full border-2 border-dashed border-slate-300" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm text-slate-900">{task.title}</p>
+        {task.dueDateText && <p className="mt-0.5 text-xs text-muted-foreground">עד {task.dueDateText}</p>}
+      </div>
+      {task.isBlocking && (
+        <span className="mt-0.5 shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">חוסם</span>
+      )}
+    </li>
   );
 }
 

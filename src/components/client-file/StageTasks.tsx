@@ -1,9 +1,10 @@
 "use client";
 
-// "משימות שנגזרו ללקוח" column of a stage (spec p.7–8): every task shows the meeting it came from.
-// The provider can edit, delete or add a task in each stage. Stage blocking is recomputed by the store.
+// Tasks of an expanded stage (spec p.7–8): simple rows, each with the meeting it came from ("מ: …").
+// Edit / delete sit in a "⋯" menu per row; the "הוספת משימה" link is rendered by StageCard (controlled `adding`).
+// Stage blocking is recomputed by the store.
 import { useId, useState } from "react";
-import { Check, Lock, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Check, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { cn } from "@/lib/utils";
@@ -11,7 +12,6 @@ import { formatDateHe } from "@/lib/format";
 import { useAppStore } from "@/store/useAppStore";
 import { selectMeetingsForStage, selectTasksForStage } from "@/store/selectors";
 import type { Meeting, PlannedMeeting, Task } from "@/types";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { MODE_META } from "./labels";
+import { RowMenu } from "./RowMenu";
 
 const NO_MEETING = "none";
 
@@ -34,7 +35,9 @@ function useMeetingLookup() {
   return (meetingId?: string) => {
     if (!meetingId) return undefined;
     const m = meetings.find((x) => x.id === meetingId);
-    return m ? meetingLabel(m, planned) : undefined;
+    if (!m) return undefined;
+    // Row label: just the meeting's title (the form's select still shows "title · mode").
+    return (m.plannedMeetingId ? planned.find((p) => p.id === m.plannedMeetingId)?.title : undefined) ?? "פגישה";
   };
 }
 
@@ -78,7 +81,7 @@ function TaskForm({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3">
+    <form onSubmit={submit} className="my-2 space-y-3 rounded-xl bg-slate-50 p-3">
       <div className="space-y-1.5">
         <Label htmlFor={`task-title-${fid}`}>מה צריך לעשות?</Label>
         <Input
@@ -137,7 +140,7 @@ function TaskForm({
         </div>
       </div>
       {d.owner === "client" && (
-        <label className="flex cursor-pointer items-center gap-3 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200">
+        <label className="flex cursor-pointer items-center gap-3">
           <Switch checked={d.isBlocking} onCheckedChange={(v) => setD({ ...d, isBlocking: v })} />
           <span className="text-sm">
             <span className="font-medium text-slate-900">חוסם את השלב</span>
@@ -170,7 +173,7 @@ function TaskRow({ task, sourceLabel }: { task: Task; sourceLabel?: string }) {
 
   if (editing) {
     return (
-      <li className="py-2">
+      <li>
         <TaskForm
           stageId={task.stageId}
           initial={{
@@ -198,8 +201,12 @@ function TaskRow({ task, sourceLabel }: { task: Task; sourceLabel?: string }) {
     );
   }
 
+  const meta = [sourceLabel && `מ: ${sourceLabel}`, task.dueDate && `עד ${formatDateHe(task.dueDate)}`]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <li className="group flex items-start gap-2.5 py-2.5">
+    <li className="flex items-start gap-3 py-2">
       {isProvider ? (
         <button
           type="button"
@@ -208,62 +215,53 @@ function TaskRow({ task, sourceLabel }: { task: Task; sourceLabel?: string }) {
           aria-label={done ? `סימון "${task.title}" כפתוחה` : `סימון "${task.title}" כבוצעה`}
           onClick={() => setTaskStatus(task.id, done ? "todo" : "done")}
           className={cn(
-            "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+            "mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded border transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
             done ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-400 bg-white hover:border-indigo-600",
           )}
         >
-          {done && <Check className="size-3.5" aria-hidden />}
+          {done && <Check className="size-3" aria-hidden />}
         </button>
       ) : (
         // DECISION: only the client completes client tasks (in the portal); here it is a status mark.
         <span
-          aria-hidden
+          role="img"
+          aria-label={done ? "בוצעה" : "פתוחה"}
           className={cn(
-            "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2",
-            done ? "border-emerald-600 bg-emerald-600 text-white" : task.isBlocking ? "border-amber-500 bg-white" : "border-slate-300 bg-white",
+            "mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border-2",
+            done
+              ? "border-emerald-600 bg-emerald-600 text-white"
+              : task.isBlocking
+                ? "border-amber-500 bg-white"
+                : "border-slate-300 bg-white",
           )}
         >
-          {done && <Check className="size-3.5" strokeWidth={3} />}
+          {done && <Check className="size-3" strokeWidth={3} aria-hidden />}
         </span>
       )}
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className={cn("text-sm font-medium text-slate-900", done && "font-normal text-muted-foreground line-through")}>
+      <div className="min-w-0 flex-1">
+        <p className={cn("text-sm text-slate-900", done && "text-muted-foreground line-through")}>
           {task.title}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {sourceLabel ? <>נגזר מ: {sourceLabel}</> : "נוספה ידנית"}
-        </p>
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className={done ? "text-emerald-700" : "text-slate-600"}>{done ? "בוצעה" : "פתוחה"}</span>
-          {task.dueDate && <span className="text-muted-foreground">· עד {formatDateHe(task.dueDate)}</span>}
-          {task.isBlocking && !done && (
-            <Badge className="border-amber-300 bg-amber-100 font-bold text-amber-800">
-              <Lock aria-hidden /> חוסם את השלב
-            </Badge>
-          )}
           {task.source === "ai" && (
-            <Badge variant="outline" className="border-indigo-200 bg-indigo-50 text-indigo-700">
-              <Sparkles aria-hidden />
-              זוהה מהתמלול
-            </Badge>
+            <span title="זוהה מהתמלול" className="ms-1 inline-flex align-middle text-indigo-400">
+              <Sparkles className="size-3" aria-hidden />
+              <span className="sr-only">זוהה מהתמלול</span>
+            </span>
           )}
-        </div>
+        </p>
+        {meta && <p className="mt-0.5 text-xs text-muted-foreground">{meta}</p>}
       </div>
-      <div className="flex shrink-0 gap-0.5">
-        <Button size="icon-sm" variant="ghost" aria-label={`עריכת המשימה "${task.title}"`} title="עריכה" onClick={() => setEditing(true)}>
-          <Pencil aria-hidden />
-        </Button>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-          aria-label={`מחיקת המשימה "${task.title}"`}
-          title="מחיקה"
-          onClick={() => setConfirming(true)}
-        >
-          <Trash2 aria-hidden />
-        </Button>
-      </div>
+      {task.isBlocking && !done && (
+        <span className="mt-0.5 shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+          חוסם
+        </span>
+      )}
+      <RowMenu
+        label={`פעולות למשימה "${task.title}"`}
+        items={[
+          { label: "עריכה", icon: Pencil, onSelect: () => setEditing(true) },
+          { label: "מחיקה", icon: Trash2, danger: true, onSelect: () => setConfirming(true) },
+        ]}
+      />
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -279,21 +277,33 @@ function TaskRow({ task, sourceLabel }: { task: Task; sourceLabel?: string }) {
   );
 }
 
-// ---------- column ----------
+// ---------- list ----------
 
-export function StageTasks({ stageId, contractId, canAdd }: { stageId: string; contractId: string; canAdd: boolean }) {
+function SubHeading({ children }: { children: React.ReactNode }) {
+  return <h4 className="pt-1 text-xs font-semibold text-slate-500">{children}</h4>;
+}
+
+export function StageTasks({
+  stageId,
+  contractId,
+  adding,
+  onAddingChange,
+}: {
+  stageId: string;
+  contractId: string;
+  adding: boolean;
+  onAddingChange: (v: boolean) => void;
+}) {
   const clientTasks = useAppStore(useShallow((s) => selectTasksForStage(s, stageId, "client")));
   const providerTasks = useAppStore(useShallow((s) => selectTasksForStage(s, stageId, "provider")));
   const addTasks = useAppStore((s) => s.addTasks);
   const lookup = useMeetingLookup();
-  const [adding, setAdding] = useState(false);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-1">
+      <SubHeading>משימות הלקוח</SubHeading>
       {clientTasks.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-200 px-3 py-3 text-xs text-muted-foreground">
-          עדיין אין משימות. הן ייווצרו מתמלול הפגישות, או שאפשר להוסיף ידנית.
-        </p>
+        <p className="py-2 text-sm text-muted-foreground">עדיין אין. הן ייווצרו מתמלול הפגישות.</p>
       ) : (
         <ul className="divide-y divide-slate-100">
           {clientTasks.map((t) => (
@@ -303,23 +313,23 @@ export function StageTasks({ stageId, contractId, canAdd }: { stageId: string; c
       )}
 
       {providerTasks.length > 0 && (
-        <div className="rounded-xl bg-slate-50 px-3 py-1 ring-1 ring-slate-100">
-          <h5 className="pt-2 text-xs font-bold text-slate-600">המשימות שלי בשלב</h5>
-          <ul className="divide-y divide-slate-200/70">
+        <>
+          <SubHeading>המשימות שלי</SubHeading>
+          <ul className="divide-y divide-slate-100">
             {providerTasks.map((t) => (
               <TaskRow key={t.id} task={t} sourceLabel={lookup(t.meetingId)} />
             ))}
           </ul>
-        </div>
+        </>
       )}
 
-      {adding ? (
+      {adding && (
         <TaskForm
           stageId={stageId}
           initial={{ title: "", dueDate: "", isBlocking: false, owner: "client", meetingId: NO_MEETING }}
           showOwner
           submitLabel="הוספת המשימה"
-          onCancel={() => setAdding(false)}
+          onCancel={() => onAddingChange(false)}
           onSubmit={(d) => {
             addTasks([
               {
@@ -335,15 +345,9 @@ export function StageTasks({ stageId, contractId, canAdd }: { stageId: string; c
               },
             ]);
             toast.success(d.owner === "client" ? "המשימה נוספה לפורטל הלקוח" : "המשימה נוספה");
-            setAdding(false);
+            onAddingChange(false);
           }}
         />
-      ) : (
-        canAdd && (
-          <Button size="sm" variant="ghost" className="text-indigo-700" onClick={() => setAdding(true)}>
-            <Plus aria-hidden /> הוספת משימה
-          </Button>
-        )
       )}
     </div>
   );

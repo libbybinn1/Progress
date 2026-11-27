@@ -1,12 +1,11 @@
 "use client";
 // Demo step 1 — the service template: 3 quota types + default stages. Edits are local until "שמירה".
+// The editor is hidden behind "עריכת התבנית" (TemplateEditorToggle); its logic is unchanged.
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Info, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { newId, useAppStore } from "@/store/useAppStore";
@@ -14,7 +13,7 @@ import type { ServiceTemplate } from "@/types";
 
 const UNIT_HE: Record<"meeting" | "hour", string> = { meeting: "פגישות", hour: "שעות" };
 
-export function TemplateEditor() {
+export function TemplateEditor({ onClose }: { onClose?: () => void } = {}) {
   const template = useAppStore((s) => s.serviceTemplate);
   const setTemplate = useAppStore((s) => s.setTemplate);
   // DECISION: the draft is null until the first edit, so the screen follows the (late-hydrated) store
@@ -71,56 +70,50 @@ export function TemplateEditor() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-bold text-slate-900">עריכת התבנית</h2>
-        <p className="text-sm text-slate-600">משנים שמות ושלבים כאן, ואז שומרים. שום דבר לא משתנה עד הלחיצה על שמירה.</p>
-      </div>
-      <div className="flex items-start gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <p>שינויים בתבנית חלים על לקוחות חדשים בלבד. לקוחות קיימים שומרים על השלבים והמכסות שלהם.</p>
+    <section className="rounded-2xl border border-slate-200 bg-white" aria-labelledby="tpl-edit-title">
+      <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-4">
+        <div className="min-w-0 flex-1">
+          <h2 id="tpl-edit-title" className="text-base font-bold text-slate-900">
+            עריכת התבנית
+          </h2>
+          <p className="text-xs text-slate-500">שינויים חלים על לקוחות חדשים בלבד. לקוחות קיימים לא משתנים.</p>
+        </div>
+        {onClose && (
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            <X aria-hidden />
+            סגירה
+          </Button>
+        )}
       </div>
 
-      <Card className="rounded-xl">
-        <CardHeader>
-          <CardTitle>{current.name}</CardTitle>
-          <CardDescription>סוגי מכסות — מה נספר בכל חבילת ליווי</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ul className="grid gap-3 sm:grid-cols-3">
+      <div className="space-y-6 px-5 py-5">
+        <div>
+          <h3 className="mb-2 text-sm font-semibold text-slate-800">מכסות</h3>
+          <ul className="divide-y divide-slate-100">
             {current.quotaTypes.map((q) => (
-              <li key={q.key} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor={`quota-${q.key}`} className="text-xs text-slate-600">
-                    שם המכסה
-                  </Label>
-                  <Badge variant="secondary">יחידה: {UNIT_HE[q.unit]}</Badge>
-                </div>
+              <li key={q.key} className="flex items-center gap-3 py-2">
+                <Label htmlFor={`quota-${q.key}`} className="sr-only">
+                  שם המכסה
+                </Label>
                 <Input
                   id={`quota-${q.key}`}
                   value={q.labelHe}
                   onChange={(e) => renameQuota(q.key, e.target.value)}
                   aria-invalid={!q.labelHe.trim() || undefined}
-                  className="bg-white"
+                  className="min-w-0 flex-1"
                 />
+                <span className="w-14 shrink-0 text-xs text-slate-500">{UNIT_HE[q.unit]}</span>
               </li>
             ))}
           </ul>
-        </CardContent>
-      </Card>
+        </div>
 
-      <Card className="rounded-xl">
-        <CardHeader>
-          <CardTitle>שלבי ברירת מחדל</CardTitle>
-          <CardDescription>כל לקוח חדש מקבל את השלבים האלה, לפי הסדר</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <ol className="space-y-2">
+        <div>
+          <h3 className="mb-2 text-sm font-semibold text-slate-800">שלבים, לפי הסדר</h3>
+          <ol className="divide-y divide-slate-100">
             {stages.map((s, i) => (
-              <li key={s.id} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
-                  {i + 1}
-                </span>
+              <li key={s.id} className="flex items-center gap-2 py-2">
+                <span className="w-5 shrink-0 text-center text-sm font-semibold tabular-nums text-slate-400">{i + 1}</span>
                 <Input
                   value={s.title}
                   onChange={(e) => renameStage(s.id, e.target.value)}
@@ -128,7 +121,7 @@ export function TemplateEditor() {
                   aria-invalid={!s.title.trim() || undefined}
                   className="min-w-0 flex-1"
                 />
-                <div className="flex shrink-0 items-center gap-0.5">
+                <div className="flex shrink-0 items-center text-slate-400">
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -153,7 +146,7 @@ export function TemplateEditor() {
                     onClick={() => removeStage(s.id)}
                     disabled={stages.length <= 1}
                     aria-label="מחק שלב"
-                    className="text-rose-600 hover:text-rose-700"
+                    className="hover:text-rose-600"
                   >
                     <Trash2 />
                   </Button>
@@ -163,7 +156,7 @@ export function TemplateEditor() {
           </ol>
 
           <form
-            className="flex flex-col gap-2 sm:flex-row"
+            className="mt-2 flex gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               addStage();
@@ -172,28 +165,42 @@ export function TemplateEditor() {
             <Input
               value={newStageTitle}
               onChange={(e) => setNewStageTitle(e.target.value)}
-              placeholder="שם שלב חדש, למשל: גיוס אשראי"
+              placeholder="שלב חדש, למשל: גיוס אשראי"
               aria-label="שם שלב חדש"
               className="min-w-0 flex-1"
             />
             <Button type="submit" variant="outline" disabled={!newStageTitle.trim()}>
               <Plus />
-              הוספת שלב
+              הוספה
             </Button>
           </form>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div className="flex flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end">
         <Button variant="ghost" onClick={() => setDraft(null)} disabled={!dirty}>
           <RotateCcw />
-          ביטול
+          ביטול השינויים
         </Button>
-        <Button onClick={save} disabled={!dirty || hasEmpty} size="lg">
+        <Button onClick={save} disabled={!dirty || hasEmpty}>
           <Save />
           שמירת התבנית
         </Button>
       </div>
+    </section>
+  );
+}
+
+/** "עריכת התבנית" button that reveals the editor in place. */
+export function TemplateEditorToggle() {
+  const [open, setOpen] = useState(false);
+  if (open) return <TemplateEditor onClose={() => setOpen(false)} />;
+  return (
+    <div className="flex justify-center">
+      <Button size="lg" onClick={() => setOpen(true)}>
+        <Pencil />
+        עריכת התבנית
+      </Button>
     </div>
   );
 }
